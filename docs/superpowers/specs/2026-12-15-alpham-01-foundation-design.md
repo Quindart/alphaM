@@ -139,7 +139,7 @@ Không lưu token Google. Đăng xuất: xóa `session:<sid>`, gỡ khỏi set, 
   - `AnalysisService.Ping`, `AnalysisService.StreamDemo (server-streaming)`.
   - `MarketDataService.Ping`.
 - Metadata Go → Python: `x-user-id`, `x-user-role`, `x-request-id`.
-- Mỗi lời gọi có deadline (mặc định 5s, stream 120s), retry tối đa 2 lần chỉ cho RPC idempotent và mã `UNAVAILABLE`. Không có RPC nào gọi ngược trong khi đang xử lý một RPC từ phía kia (tránh deadlock vòng).
+- Mỗi lời gọi có deadline (mặc định 5s, stream 120s), retry tối đa 2 lần chỉ cho RPC idempotent và mã `UNAVAILABLE`. Gọi ngược trong khi đang xử lý được phép (ví dụ #5: Go gọi `ChatStream`, tool của Python gọi lại Go để đọc dữ liệu), với điều kiện: gọi ngược chỉ là RPC **đọc, không giữ khóa**; mỗi phía có server pool và client pool riêng; deadline của lời gọi ngược nhỏ hơn deadline còn lại của lời gọi gốc. Như vậy không thể tạo deadlock vòng.
 - `buf lint` + `buf breaking` (so với `main`) trong CI.
 
 ## 5. Hợp đồng HTTP và sinh code
@@ -192,6 +192,7 @@ Code sinh ra được commit; CI chạy `make gen && git diff --exit-code`.
 
 - Staging/prod: compose project `alpham-staging` / `alpham-prod`, volume và DB riêng.
 - Mọi container có `healthcheck`, `restart: unless-stopped`, `mem_limit`.
+- **Dung lượng VPS:** staging + prod mỗi bên có Postgres, Redis, api, analysis, analysis-worker, embedder (~2–3GB). Khuyến nghị **≥ 16GB RAM, ≥ 4 vCPU**. Nếu VPS 8GB: staging dùng chung `embedder` của prod (chỉ đọc, mô hình không chứa dữ liệu) hoặc tắt rerank ở staging.
 - Postgres dùng 2 user DB: `alpham_api` (ghi `core`, không truy cập `analysis`) và `alpham_analysis` (ghi `analysis`, không truy cập `core`).
 
 ### 7.2 NGINX
@@ -274,3 +275,4 @@ Thông báo: kênh (Slack/Telegram) — chưa chốt, mặc định tắt.
 - Domain thật (spec dùng `alpham.vn` làm ví dụ).
 - Kênh thông báo CI/CD.
 - Org/namespace trên ghcr.io.
+- Cấu hình VPS (RAM/CPU) — xem 7.1.

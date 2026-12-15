@@ -82,7 +82,7 @@ Quy ước: giá là `bigint` VND (21150 = 21.150đ; hiển thị chia 1000); `t
 | `price_adjustments` | (`symbol`, `ex_date`) PK, `factor` | suy ra từ corporate_actions |
 | `news` | `id`, `source`, `url` UNIQUE, `title`, `summary`, `published_at`, `content_hash` | |
 | `news_symbols` | (`news_id`, `symbol`) PK, `match_type` | explicit / inferred |
-| `watchlists` | (`user_id`, `symbol`) PK, `added_at` | UI ở #6; dùng cho cảnh báo (#4) |
+| `watchlists` | (`user_id`, `symbol`) PK, `added_at` | UI ở #6; dùng cho ghi chú AI watchlist (#5) |
 | `ingestion_runs` | `id`, `job`, `run_id`, `started_at`, `finished_at`, `status`, `rows`, `error` | |
 
 - **Giá điều chỉnh** tính khi đọc (giá gốc × hệ số); mặc định chart và #4 dùng giá điều chỉnh. Nếu vnstock chỉ trả giá đã điều chỉnh: lưu dạng đó, đánh dấu, ghi chú — xác minh khi triển khai.
