@@ -51,3 +51,32 @@ func TestLoginRejectsDisabled(t *testing.T) {
 		t.Fatalf("want ErrUserDisabled, got %v", err)
 	}
 }
+
+func TestLoginRekeysCliUserOnGoogleLogin(t *testing.T) {
+	a := newAuth(t)
+	ctx := context.Background()
+	cli, err := a.Repo.Q.UpsertUserByGoogleSub(ctx, db.UpsertUserByGoogleSubParams{
+		GoogleSub: "cli:joe@x.com", Email: "joe@x.com", Name: "joe@x.com", Role: db.UserRoleUser,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, u, err := a.Login(ctx, auth.Identity{Sub: "google-123", Email: " Joe@X.com ", Name: "Joe"}, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if UUIDString(u) != UUIDString(cli) || u.GoogleSub != "google-123" || u.Name != "Joe" {
+		t.Fatalf("expected same row re-keyed, got %+v", u)
+	}
+}
+
+func TestLoginEmailConflictWithForeignSub(t *testing.T) {
+	a := newAuth(t)
+	ctx := context.Background()
+	if _, _, err := a.Login(ctx, auth.Identity{Sub: "google-1", Email: "joe@x.com"}, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := a.Login(ctx, auth.Identity{Sub: "google-2", Email: "joe@x.com"}, "", ""); !errors.Is(err, ErrEmailConflict) {
+		t.Fatalf("want ErrEmailConflict, got %v", err)
+	}
+}

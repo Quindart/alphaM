@@ -94,6 +94,17 @@ func (s *Server) sessionCookie(value string, maxAge int) *http.Cookie {
 		HttpOnly: true, Secure: s.Cfg.CookieSecure, SameSite: http.SameSiteLaxMode}
 }
 
+const (
+	oauthCookieName   = "alpham_oauth"
+	oauthCookieMaxAge = 600
+)
+
+// oauthCookie binds the OAuth state to the browser that started the login.
+func (s *Server) oauthCookie(value string, maxAge int) *http.Cookie {
+	return &http.Cookie{Name: oauthCookieName, Value: value, Path: "/api/v1/auth/google", MaxAge: maxAge,
+		HttpOnly: true, Secure: s.Cfg.CookieSecure, SameSite: http.SameSiteLaxMode}
+}
+
 func (s *Server) audit(c *gin.Context, actor, action, target string, meta map[string]any) {
 	if err := service.Audit(c, s.Repo, actor, action, target, c.ClientIP(), meta); err != nil {
 		s.Log.Error("audit write failed", "action", action, "err", err)

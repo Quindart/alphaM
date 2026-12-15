@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 
 	"github.com/alpham/api/internal/auth"
 	"github.com/alpham/api/internal/config"
@@ -25,6 +26,7 @@ func main() {
 	email := fs.String("email", "", "user email")
 	role := fs.String("role", "user", "admin|user")
 	_ = fs.Parse(os.Args[2:])
+	*email = strings.ToLower(strings.TrimSpace(*email))
 	if *email == "" {
 		log.Fatal("--email is required")
 	}

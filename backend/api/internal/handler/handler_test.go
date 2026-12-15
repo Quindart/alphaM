@@ -79,8 +79,7 @@ func (e env) login(t *testing.T, sub, email string) *http.Cookie {
 	}
 	loc, _ := url.Parse(w.Header().Get("Location"))
 	state := loc.Query().Get("state")
-	w = httptest.NewRecorder()
-	e.r.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/auth/google/callback?code="+url.QueryEscape(sub+":"+email)+"&state="+state, nil))
+	w = e.callback(sub, email, state, w.Result().Cookies())
 	if w.Code != 302 || w.Header().Get("Location") != "/app/admin" {
 		t.Fatalf("callback %d %q", w.Code, w.Header().Get("Location"))
 	}
@@ -94,6 +93,16 @@ func (e env) login(t *testing.T, sub, email string) *http.Cookie {
 	}
 	t.Fatal("no session cookie")
 	return nil
+}
+
+func (e env) callback(sub, email, state string, cookies []*http.Cookie) *httptest.ResponseRecorder {
+	req := httptest.NewRequest("GET", "/api/v1/auth/google/callback?code="+url.QueryEscape(sub+":"+email)+"&state="+state, nil)
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	w := httptest.NewRecorder()
+	e.r.ServeHTTP(w, req)
+	return w
 }
 
 func (e env) call(method, path string, c *http.Cookie, body string) *httptest.ResponseRecorder {
@@ -296,5 +305,67 @@ func TestRoleChangeRevokeRetry(t *testing.T) {
 	al := e.call("GET", "/api/v1/admin/audit-logs", admin, "")
 	if !strings.Contains(al.Body.String(), `"revoke_failed":true`) {
 		t.Fatalf("audit lacks revoke_failed: %s", al.Body)
+	}
+}
+
+func startLogin(t *testing.T, e env) (state string, cookies []*http.Cookie) {
+	t.Helper()
+	w := httptest.NewRecorder()
+	e.r.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/auth/google/login", nil))
+	loc, _ := url.Parse(w.Header().Get("Location"))
+	return loc.Query().Get("state"), w.Result().Cookies()
+}
+
+func TestLoginSetsOAuthStateCookie(t *testing.T) {
+	e := newEnv(t)
+	state, cookies := startLogin(t, e)
+	var got *http.Cookie
+	for _, c := range cookies {
+		if c.Name == "alpham_oauth" {
+			got = c
+		}
+	}
+	if got == nil || got.Value != state || !got.HttpOnly || got.SameSite != http.SameSiteLaxMode ||
+		got.Path != "/api/v1/auth/google" || got.MaxAge != 600 {
+		t.Fatalf("oauth cookie: %+v (state %q)", got, state)
+	}
+}
+
+func TestCallbackRequiresMatchingStateCookie(t *testing.T) {
+	e := newEnv(t)
+	state, _ := startLogin(t, e)
+	// no cookie
+	w := e.callback("s1", "joe@x.com", state, nil)
+	if w.Code != 400 || !strings.Contains(w.Body.String(), "invalid_state") {
+		t.Fatalf("no cookie: %d %s", w.Code, w.Body)
+	}
+	cleared := false
+	for _, c := range w.Result().Cookies() {
+		cleared = cleared || (c.Name == "alpham_oauth" && c.MaxAge < 0)
+	}
+	if !cleared {
+		t.Fatal("callback must clear the oauth cookie")
+	}
+	// mismatched cookie (state is still valid in Redis, so only the binding blocks it)
+	state, _ = startLogin(t, e)
+	w = e.callback("s1", "joe@x.com", state, []*http.Cookie{{Name: "alpham_oauth", Value: "other"}})
+	if w.Code != 400 || !strings.Contains(w.Body.String(), "invalid_state") {
+		t.Fatalf("mismatch: %d %s", w.Code, w.Body)
+	}
+	// matching cookie
+	state, cookies := startLogin(t, e)
+	w = e.callback("s1", "joe@x.com", state, cookies)
+	if w.Code != 302 {
+		t.Fatalf("match: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestCallbackEmailConflict(t *testing.T) {
+	e := newEnv(t)
+	e.login(t, "s1", "joe@x.com")
+	state, cookies := startLogin(t, e)
+	w := e.callback("other-sub", "joe@x.com", state, cookies)
+	if w.Code != 409 || !strings.Contains(w.Body.String(), "email_conflict") {
+		t.Fatalf("conflict: %d %s", w.Code, w.Body)
 	}
 }

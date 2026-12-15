@@ -7,14 +7,20 @@ import (
 	"github.com/alpham/api/internal/httpx"
 )
 
-type problemResp struct{ p httpx.Problem }
+type problemResp struct {
+	p       httpx.Problem
+	cookies []*http.Cookie
+}
 
 func newProblem(reqID string, status int, code, detail string) problemResp {
-	return problemResp{httpx.Problem{Type: "https://alpham.local/problems/" + code, Title: http.StatusText(status),
+	return problemResp{p: httpx.Problem{Type: "https://alpham.local/problems/" + code, Title: http.StatusText(status),
 		Status: status, Detail: detail, Code: code, RequestID: reqID}}
 }
 
 func (r problemResp) write(w http.ResponseWriter) error {
+	for _, c := range r.cookies {
+		http.SetCookie(w, c)
+	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(r.p.Status)
 	return json.NewEncoder(w).Encode(r.p)

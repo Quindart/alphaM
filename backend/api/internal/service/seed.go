@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/alpham/api/internal/auth"
 	"github.com/alpham/api/internal/repository"
@@ -34,6 +35,7 @@ func SeedUsers(ctx context.Context, repo *repository.Repo, env string) (int, err
 }
 
 func MintSession(ctx context.Context, repo *repository.Repo, store *auth.Store, email string, role db.UserRole) (string, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
 	u, err := repo.Q.UpsertUserByGoogleSub(ctx, db.UpsertUserByGoogleSubParams{
 		GoogleSub: "cli:" + email, Email: email, Name: email, Role: role,
 	})

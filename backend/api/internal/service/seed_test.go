@@ -87,3 +87,20 @@ func TestRevokeSessionsByEmail(t *testing.T) {
 		t.Fatalf("not-found must not insert; got %d users", len(page.Items))
 	}
 }
+
+func TestRevokeSessionsByEmailIsCaseInsensitive(t *testing.T) {
+	repo := repository.New(testutil.NewPostgres(t))
+	mr := miniredis.RunT(t)
+	store := auth.NewStore(redis.NewClient(&redis.Options{Addr: mr.Addr()}), time.Hour, 2*time.Hour)
+	ctx := context.Background()
+	sid, err := MintSession(ctx, repo, store, "a@alpham.local", db.UserRoleUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := RevokeSessionsByEmail(ctx, repo, store, "A@AlphaM.Local"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Get(ctx, sid); err == nil {
+		t.Fatal("session should be revoked")
+	}
+}

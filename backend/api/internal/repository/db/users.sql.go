@@ -33,7 +33,7 @@ func (q *Queries) GetUser(ctx context.Context, id pgtype.UUID) (User, error) {
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, google_sub, email, name, avatar_url, role, status, created_at, last_login_at FROM core.users WHERE email = $1
+SELECT id, google_sub, email, name, avatar_url, role, status, created_at, last_login_at FROM core.users WHERE lower(email) = lower($1)
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -94,6 +94,47 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]User, e
 		return nil, err
 	}
 	return items, nil
+}
+
+const rekeyCliUserByEmail = `-- name: RekeyCliUserByEmail :one
+UPDATE core.users
+SET google_sub = $1, name = $2, avatar_url = $3,
+    role = CASE WHEN $4::core.user_role = 'admin' THEN 'admin'::core.user_role ELSE role END,
+    last_login_at = now()
+WHERE lower(email) = lower($5) AND google_sub LIKE 'cli:%'
+RETURNING id, google_sub, email, name, avatar_url, role, status, created_at, last_login_at
+`
+
+type RekeyCliUserByEmailParams struct {
+	GoogleSub string
+	Name      string
+	AvatarUrl string
+	Role      UserRole
+	Email     string
+}
+
+// Adopts a CLI-provisioned row (google_sub 'cli:%') on first real Google login.
+func (q *Queries) RekeyCliUserByEmail(ctx context.Context, arg RekeyCliUserByEmailParams) (User, error) {
+	row := q.db.QueryRow(ctx, rekeyCliUserByEmail,
+		arg.GoogleSub,
+		arg.Name,
+		arg.AvatarUrl,
+		arg.Role,
+		arg.Email,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.GoogleSub,
+		&i.Email,
+		&i.Name,
+		&i.AvatarUrl,
+		&i.Role,
+		&i.Status,
+		&i.CreatedAt,
+		&i.LastLoginAt,
+	)
+	return i, err
 }
 
 const updateUserRoleStatus = `-- name: UpdateUserRoleStatus :one

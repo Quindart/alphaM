@@ -3,13 +3,19 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/alpham/api/internal/auth"
 	"github.com/alpham/api/internal/repository"
 	"github.com/alpham/api/internal/repository/db"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
-var ErrUserDisabled = errors.New("user disabled")
+var (
+	ErrUserDisabled  = errors.New("user disabled")
+	ErrEmailConflict = errors.New("email already bound to another identity")
+)
 
 type Auth struct {
 	Repo        *repository.Repo
@@ -24,6 +30,7 @@ func UUIDString(u db.User) string {
 }
 
 func (a *Auth) Login(ctx context.Context, id auth.Identity, ip, ua string) (auth.Session, db.User, error) {
+	id.Email = strings.ToLower(strings.TrimSpace(id.Email))
 	role := db.UserRoleUser
 	if a.AdminEmails[id.Email] {
 		role = db.UserRoleAdmin
@@ -31,6 +38,17 @@ func (a *Auth) Login(ctx context.Context, id auth.Identity, ip, ua string) (auth
 	u, err := a.Repo.Q.UpsertUserByGoogleSub(ctx, db.UpsertUserByGoogleSubParams{
 		GoogleSub: id.Sub, Email: id.Email, Name: id.Name, AvatarUrl: id.Picture, Role: role,
 	})
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "users_email_key" {
+		// Email already owned by another google_sub: only a CLI-provisioned
+		// row (cli:*) may be adopted; anything else is a conflict.
+		u, err = a.Repo.Q.RekeyCliUserByEmail(ctx, db.RekeyCliUserByEmailParams{
+			GoogleSub: id.Sub, Email: id.Email, Name: id.Name, AvatarUrl: id.Picture, Role: role,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return auth.Session{}, db.User{}, ErrEmailConflict
+		}
+	}
 	if err != nil {
 		return auth.Session{}, db.User{}, err
 	}

@@ -21,9 +21,12 @@ paths:
             type: string
       responses:
         '302':
-          description: Redirect to Google
+          description: Redirect to Google; sets the alpham_oauth state-binding cookie
           headers:
             Location:
+              schema:
+                type: string
+            Set-Cookie:
               schema:
                 type: string
   /auth/google/callback:
@@ -54,6 +57,8 @@ paths:
               schema:
                 type: string
         '400':
+          $ref: '#/components/responses/ProblemResponse'
+        '409':
           $ref: '#/components/responses/ProblemResponse'
   /auth/logout:
     post:
