@@ -16,10 +16,10 @@
 | Phân vai | Python (worker) lấy dữ liệu → gRPC → Go lưu `core` và phục vụ API |
 | Bảng điện | Không có; không polling liên tục |
 | Giá | Lấy khi cần, cache Redis 15s, singleflight |
-| Nến | 1D toàn thị trường (job EOD); 1m chỉ cho watchlist trong phiên |
+| Nến | Chỉ 1D toàn thị trường (job EOD). Không lưu nến phút — #4 chốt khung swing 2–6 tuần |
 | Lưu trữ | Postgres thường, partition; không TimescaleDB |
 | Chart | TradingView Lightweight Charts (Apache 2.0, có ghi nguồn) |
-| Backfill | 5 năm nến ngày; 30 ngày nến 1m nếu nguồn có |
+| Backfill | 5 năm nến ngày |
 
 ## 2. Bối cảnh nguồn dữ liệu (kết quả nghiên cứu)
 
@@ -78,12 +78,11 @@ Quy ước: giá là `bigint` VND (21150 = 21.150đ; hiển thị chia 1000); `t
 | `trading_days` | `date` PK, `is_open`, `note` | lịch nghỉ lễ |
 | `daily_refs` | (`date`, `symbol`) PK, `ref`, `ceiling`, `floor` | |
 | `candles_1d` | (`symbol`, `date`) PK, `open`, `high`, `low`, `close`, `volume`, `value`, `source` | giá gốc; partition theo năm |
-| `candles_1m` | (`symbol`, `ts`) PK, OHLCV, `source` | partition theo tháng; giữ 12 tháng |
 | `corporate_actions` | `id`, `symbol`, `ex_date`, `type`, `ratio`, `value`, `source` | |
 | `price_adjustments` | (`symbol`, `ex_date`) PK, `factor` | suy ra từ corporate_actions |
 | `news` | `id`, `source`, `url` UNIQUE, `title`, `summary`, `published_at`, `content_hash` | |
 | `news_symbols` | (`news_id`, `symbol`) PK, `match_type` | explicit / inferred |
-| `watchlists` | (`user_id`, `symbol`) PK, `added_at` | UI ở #6 |
+| `watchlists` | (`user_id`, `symbol`) PK, `added_at` | UI ở #6; dùng cho cảnh báo (#4) |
 | `ingestion_runs` | `id`, `job`, `run_id`, `started_at`, `finished_at`, `status`, `rows`, `error` | |
 
 - **Giá điều chỉnh** tính khi đọc (giá gốc × hệ số); mặc định chart và #4 dùng giá điều chỉnh. Nếu vnstock chỉ trả giá đã điều chỉnh: lưu dạng đó, đánh dấu, ghi chú — xác minh khi triển khai.
@@ -100,7 +99,6 @@ Container `analysis-worker` (cùng image `analysis`), APScheduler; mỗi job l�
 | `sync_symbols` | 07:30 | danh mục mã |
 | `sync_corporate_actions` | 08:00 | sự kiện → tính lại `price_adjustments` |
 | `sync_daily_refs` | 08:30 | TC/trần/sàn |
-| `intraday_1m` | mỗi phút 09:00–11:30, 13:00–14:45 | nến 1m cho watchlist (`ListWatchlistSymbols`) |
 | `eod_candles` | 15:30 | nến ngày toàn thị trường |
 | `eod_reconcile` | 18:00 | lấy lại mã lỗi |
 | `news_rss` | mỗi 5 phút 06:00–22:00 | RSS → chống trùng → gắn mã |
@@ -125,18 +123,18 @@ Trang admin hiển thị `ingestion_runs`; job lỗi 2 lần liên tiếp → `a
 | GET | `/api/v1/symbols?q=&exchange=&type=&cursor=` | tìm mã |
 | GET | `/api/v1/symbols/{symbol}` | hồ sơ ngắn + TC/trần/sàn hôm nay |
 | GET | `/api/v1/quotes?symbols=` | tối đa 50 mã, có `stale` |
-| GET | `/api/v1/symbols/{symbol}/candles?tf=1m\|1d&from=&to=&adjusted=` | nến |
+| GET | `/api/v1/symbols/{symbol}/candles?tf=1d\|1w\|1M&from=&to=&adjusted=` | nến |
 | GET | `/api/v1/symbols/{symbol}/corporate-actions` | sự kiện |
 | GET | `/api/v1/news?symbol=&from=&cursor=` | tin |
 | GET | `/api/v1/market/overview` | chỉ số + top tăng/giảm theo nến ngày gần nhất |
 | GET/PUT/DELETE | `/api/v1/me/watchlist` | watchlist |
 
-gRPC bổ sung — Go: `IngestCandles`, `IngestQuotes`, `IngestNews`, `IngestSymbols`, `RegisterProviders`, `GetProviderConfig`, `ListWatchlistSymbols`. Python: `FetchQuotes`, `TestProvider`, `RunJob`.
+gRPC bổ sung — Go: `IngestCandles`, `IngestQuotes`, `IngestNews`, `IngestSymbols`, `RegisterProviders`, `GetProviderConfig`. Python: `FetchQuotes`, `TestProvider`, `RunJob`.
 
 ## 7. Chart (`frontend/app/src/features/chart/`)
 
 - Lightweight Charts, theme từ token #2 (nền `surface`, lưới `border`, nến `mkt-up`/`mkt-down`, trục Roboto Mono 12px); ghi nguồn TradingView.
-- Khung: 1m, 5m, 15m, 1h (gộp từ 1m); 1D, 1W, 1M (gộp từ 1D). Có volume.
+- Khung: 1D, 1W, 1M (1W/1M gộp từ 1D). Có volume.
 - Chỉ báo hiển thị (MA, RSI, MACD, BB) tính ở FE bằng module TS thuần; chỉ báo cho tín hiệu tính ở #4.
 - Nút làm mới; tự làm mới 60s khi mở trong phiên.
 - Nhận hành động chatbot `open_chart`, `set_timeframe`, `toggle_indicator` (#2).
@@ -152,7 +150,6 @@ gRPC bổ sung — Go: `IngestCandles`, `IngestQuotes`, `IngestNews`, `IngestSym
 ## 9. Tiêu chí hoàn thành
 
 1. Backfill 5 năm nến ngày toàn thị trường; job EOD chạy đúng lịch, ghi `ingestion_runs`.
-2. Nến 1m cho watchlist trong phiên.
 3. `/quotes` có cache, singleflight, `stale`.
 4. Chart: nến điều chỉnh, đủ khung, chỉ báo cơ bản, điều khiển được bằng hành động chatbot.
 5. Tin RSS thu thập, chống trùng, gắn mã.

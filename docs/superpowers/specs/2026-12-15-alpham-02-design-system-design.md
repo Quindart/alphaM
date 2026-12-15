@@ -72,7 +72,7 @@ Yêu cầu: mỗi màu đạt tương phản ≥ 4.5:1 trên `bg` và `surface`;
 ## 3. App shell
 
 ```
-Topbar 40px: logo │ VN-Index · HNX · UPCoM │ ⌘K │ chat │ user
+Topbar 40px: logo │ VN-Index · HNX · UPCoM │ ⌘K │ cảnh báo (chuông, #4) │ chat │ user
 Nav trái 48px (icon) ↔ 200px (ghim)   │ Vùng nội dung: lưới Panel, gap 8px │ Chat dock phải 360px
 Statusbar 24px: phiên giao dịch · nguồn dữ liệu đang dùng · kết nối · giờ
 ```
@@ -144,6 +144,7 @@ Module `features/chat/actions/`: mỗi `type` = schema zod + handler (gọi stor
 | `toggle_indicator` | `{panelId?, indicator, params?, on}` | thêm/bỏ chỉ báo |
 | `highlight` | `{target, symbol?}` | viền sáng panel/hàng 1.5s |
 | `navigate` | `{route}` | chỉ route trong allowlist |
+| `filter_ideas` | `{group?, zone?, strategy?}` | lọc trang gợi ý (#4) |
 
 Quy tắc:
 - Chỉ hành động điều hướng/hiển thị; tự thực hiện. Không sửa dữ liệu lưu trữ của user, không đặt lệnh.
@@ -189,6 +190,6 @@ Danh sách provider ứng viên khác (chưa xác minh): SSI FastConnect, DNSE O
 1. Token + tailwind config; font tự host.
 2. App shell: topbar, nav, statusbar, Panel, `⌘K`.
 3. Bộ component shadcn đã chỉnh; `DataTable` + `PriceCell` chạy với dữ liệu seed của #1.
-4. Chat dock dùng stream demo của #1: chip ngữ cảnh, thẻ hành động, hoàn tác, 6 hành động (event giả lập tới khi #5 xong).
+4. Chat dock dùng stream demo của #1: chip ngữ cảnh, thẻ hành động, hoàn tác, 7 hành động (event giả lập tới khi #5 xong).
 5. Trang Integrations với `SchemaForm` chạy trên schema mẫu (backend thật ở #3).
 6. ESLint + test tương phản chặn được vi phạm.
