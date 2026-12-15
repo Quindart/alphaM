@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+echo "docker $* [IMAGE_TAG=${IMAGE_TAG:-}]" >> "$FAKE_LOG"

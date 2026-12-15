@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# FAKE_HEALTH=ok -> print 401; otherwise print 502
+echo "curl $*" >> "$FAKE_LOG"
+if [[ "${FAKE_HEALTH:-ok}" == ok ]]; then echo 401; else echo 502; fi
