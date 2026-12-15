@@ -22,6 +22,35 @@ services:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       retries: 20
+  api:
+    profiles: ["full"]
+    build: { context: ../../backend/api }
+    env_file: ../../.env
+    environment:
+      DATABASE_URL_API: postgres://alpham_api:alpham_api@postgres:5432/alpham?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
+      ANALYSIS_GRPC_ADDR: analysis:50051
+      ALLOWED_ORIGINS: http://localhost
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+  analysis:
+    profiles: ["full"]
+    build: { context: ../../backend/analysis }
+    environment:
+      DATABASE_URL_ANALYSIS: postgresql+psycopg://alpham_analysis:alpham_analysis@postgres:5432/alpham
+      API_GRPC_ADDR: api:50052
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/readyz')"]
+      interval: 5s
+      retries: 30
+  web:
+    profiles: ["full"]
+    build: { context: ../.., dockerfile: frontend/Dockerfile }
+    ports: ["80:80"]
+    depends_on: [api]
 volumes:
   pgdata: {}
   redisdata: {}

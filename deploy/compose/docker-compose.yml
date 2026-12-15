@@ -1,0 +1,85 @@
+# Usage: docker compose -p alpham-<env> --env-file /srv/alpham/<env>/.env -f deploy/compose/docker-compose.yml up -d
+x-api-env: &api-env
+  APP_ENV: ${APP_ENV}
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL}
+  ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+  GOOGLE_REDIRECT_URL: ${GOOGLE_REDIRECT_URL}
+  ADMIN_EMAILS: ${ADMIN_EMAILS}
+  DATABASE_URL_API: postgres://alpham_api:${ALPHAM_API_DB_PASSWORD}@postgres:5432/alpham?sslmode=disable
+  REDIS_URL: redis://redis:6379/0
+  ANALYSIS_GRPC_ADDR: analysis:50051
+  INTEGRATIONS_MASTER_KEY: ${INTEGRATIONS_MASTER_KEY}
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: alpham
+      ALPHAM_API_DB_PASSWORD: ${ALPHAM_API_DB_PASSWORD}
+      ALPHAM_ANALYSIS_DB_PASSWORD: ${ALPHAM_ANALYSIS_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d alpham"], interval: 5s, retries: 30 }
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 30 }
+
+  migrate-api:
+    image: ghcr.io/${GHCR_ORG}/alpham-api:${IMAGE_TAG}
+    entrypoint: ["/migrate"]
+    environment: *api-env
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: "no"
+
+  migrate-analysis:
+    image: ghcr.io/${GHCR_ORG}/alpham-analysis:${IMAGE_TAG}
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL_ANALYSIS: postgresql+psycopg://alpham_analysis:${ALPHAM_ANALYSIS_DB_PASSWORD}@postgres:5432/alpham
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: "no"
+
+  analysis:
+    image: ghcr.io/${GHCR_ORG}/alpham-analysis:${IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL_ANALYSIS: postgresql+psycopg://alpham_analysis:${ALPHAM_ANALYSIS_DB_PASSWORD}@postgres:5432/alpham
+      API_GRPC_ADDR: api:50052
+    depends_on:
+      migrate-analysis: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/readyz')"]
+      interval: 10s
+      retries: 30
+
+  api:
+    image: ghcr.io/${GHCR_ORG}/alpham-api:${IMAGE_TAG}
+    restart: unless-stopped
+    environment: *api-env
+    depends_on:
+      migrate-api: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      analysis: { condition: service_healthy }
+
+  web:
+    image: ghcr.io/${GHCR_ORG}/alpham-web:${IMAGE_TAG}
+    restart: unless-stopped
+    depends_on: [api]
+    networks: [default, edge]
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://localhost/healthz"], interval: 10s, retries: 30 }
+
+networks:
+  edge: { external: true }
+
+volumes:
+  pgdata: {}
+  redisdata: {}
