@@ -3,24 +3,24 @@ x-api-env: &api-env
   APP_ENV: ${APP_ENV}
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL}
   ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
-  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
-  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID is required}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?GOOGLE_CLIENT_SECRET is required}
   GOOGLE_REDIRECT_URL: ${GOOGLE_REDIRECT_URL}
   ADMIN_EMAILS: ${ADMIN_EMAILS}
-  DATABASE_URL_API: postgres://alpham_api:${ALPHAM_API_DB_PASSWORD}@postgres:5432/alpham?sslmode=disable
+  DATABASE_URL_API: postgres://alpham_api:${ALPHAM_API_DB_PASSWORD:?ALPHAM_API_DB_PASSWORD is required}@postgres:5432/alpham?sslmode=disable
   REDIS_URL: redis://redis:6379/0
   ANALYSIS_GRPC_ADDR: analysis:50051
-  INTEGRATIONS_MASTER_KEY: ${INTEGRATIONS_MASTER_KEY}
+  INTEGRATIONS_MASTER_KEY: ${INTEGRATIONS_MASTER_KEY:?INTEGRATIONS_MASTER_KEY is required}
 
 services:
   postgres:
     image: pgvector/pgvector:pg16
     restart: unless-stopped
     environment:
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       POSTGRES_DB: alpham
-      ALPHAM_API_DB_PASSWORD: ${ALPHAM_API_DB_PASSWORD}
-      ALPHAM_ANALYSIS_DB_PASSWORD: ${ALPHAM_ANALYSIS_DB_PASSWORD}
+      ALPHAM_API_DB_PASSWORD: ${ALPHAM_API_DB_PASSWORD:?ALPHAM_API_DB_PASSWORD is required}
+      ALPHAM_ANALYSIS_DB_PASSWORD: ${ALPHAM_ANALYSIS_DB_PASSWORD:?ALPHAM_ANALYSIS_DB_PASSWORD is required}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ../postgres/init:/docker-entrypoint-initdb.d:ro
@@ -44,7 +44,7 @@ services:
     image: ghcr.io/${GHCR_ORG}/alpham-analysis:${IMAGE_TAG}
     command: ["alembic", "upgrade", "head"]
     environment:
-      DATABASE_URL_ANALYSIS: postgresql+psycopg://alpham_analysis:${ALPHAM_ANALYSIS_DB_PASSWORD}@postgres:5432/alpham
+      DATABASE_URL_ANALYSIS: postgresql+psycopg://alpham_analysis:${ALPHAM_ANALYSIS_DB_PASSWORD:?ALPHAM_ANALYSIS_DB_PASSWORD is required}@postgres:5432/alpham
     depends_on: { postgres: { condition: service_healthy } }
     restart: "no"
 
@@ -52,7 +52,7 @@ services:
     image: ghcr.io/${GHCR_ORG}/alpham-analysis:${IMAGE_TAG}
     restart: unless-stopped
     environment:
-      DATABASE_URL_ANALYSIS: postgresql+psycopg://alpham_analysis:${ALPHAM_ANALYSIS_DB_PASSWORD}@postgres:5432/alpham
+      DATABASE_URL_ANALYSIS: postgresql+psycopg://alpham_analysis:${ALPHAM_ANALYSIS_DB_PASSWORD:?ALPHAM_ANALYSIS_DB_PASSWORD is required}@postgres:5432/alpham
       API_GRPC_ADDR: api:50052
     depends_on:
       migrate-analysis: { condition: service_completed_successfully }

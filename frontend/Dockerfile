@@ -9,5 +9,6 @@ RUN cd frontend/app && pnpm build && cd ../landing && pnpm build
 
 FROM nginx:1.27-alpine
 COPY deploy/nginx/web.conf /etc/nginx/conf.d/default.conf
+COPY deploy/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /src/frontend/landing/dist /usr/share/nginx/html
 COPY --from=build /src/frontend/app/dist /usr/share/nginx/html/app
