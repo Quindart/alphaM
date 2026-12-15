@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net"
 	"net/http"
 	"os/signal"
 	"syscall"
@@ -11,6 +12,8 @@ import (
 
 	"github.com/alpham/api/internal/auth"
 	"github.com/alpham/api/internal/config"
+	"github.com/alpham/api/internal/grpc/client"
+	grpcserver "github.com/alpham/api/internal/grpc/server"
 	"github.com/alpham/api/internal/handler"
 	"github.com/alpham/api/internal/repository"
 	"github.com/alpham/api/internal/service"
@@ -46,13 +49,26 @@ func main() {
 		RedirectURL: cfg.GoogleRedirectURL, Endpoint: google.Endpoint, Scopes: []string{"openid", "email", "profile"}}
 	repo := repository.New(pool)
 	store := auth.NewStore(rdb, cfg.SessionTTL, cfg.SessionMaxAge)
+	conn, analysis, err := client.DialAnalysis(cfg.AnalysisGRPCAddr)
+	if err != nil {
+		log.Fatal(err)
+	}
 	srv := &handler.Server{
-		Cfg: cfg, Repo: repo, Sessions: store, Google: auth.NewGoogle(oc, verifier, rdb),
+		Analysis: analysis, Cfg: cfg, Repo: repo, Sessions: store, Google: auth.NewGoogle(oc, verifier, rdb),
 		AuthSvc: &service.Auth{Repo: repo, Sessions: store, AdminEmails: cfg.AdminEmails}, Log: lg,
 	}
 	httpSrv := &http.Server{Addr: cfg.HTTPAddr, Handler: handler.NewRouter(srv),
 		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 120 * time.Second}
-	errCh := make(chan error, 1)
+	glis, err := net.Listen("tcp", cfg.GRPCAddr)
+	if err != nil {
+		log.Fatal(err)
+	}
+	gsrv := grpcserver.New()
+	errCh := make(chan error, 2)
+	go func() {
+		lg.Info("grpc listening", "addr", cfg.GRPCAddr)
+		errCh <- gsrv.Serve(glis)
+	}()
 	go func() {
 		lg.Info("http listening", "addr", cfg.HTTPAddr)
 		errCh <- httpSrv.ListenAndServe()
@@ -67,6 +83,14 @@ func main() {
 	if err := httpSrv.Shutdown(shCtx); err != nil {
 		lg.Error("shutdown", "err", err)
 	}
+	stopped := make(chan struct{})
+	go func() { gsrv.GracefulStop(); close(stopped) }()
+	select {
+	case <-stopped:
+	case <-shCtx.Done():
+		gsrv.Stop()
+	}
+	_ = conn.Close()
 	pool.Close()
 	_ = rdb.Close()
 	if runErr != nil && !errors.Is(runErr, http.ErrServerClosed) {
