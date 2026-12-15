@@ -22,7 +22,9 @@ test("đăng nhập Google chuyển hướng kèm PKCE", async ({ playwright, ba
   expect(res.status()).toBe(302);
   const loc = res.headers()["location"];
   expect(loc).toMatch(/^https:\/\/accounts\.google\.com\//);
+  expect(loc).toContain("code_challenge=");
   expect(loc).toContain("code_challenge_method=S256");
+  expect(loc).toContain("state=");
 });
 
 test.describe("đã đăng nhập (admin smoke)", () => {

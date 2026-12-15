@@ -18,5 +18,9 @@ dev: ; $(MAKE) up migrate && $(COMPOSE_DEV) --profile full up -d --build --wait
 dev-down: ; $(COMPOSE_DEV) --profile full down
 smoke-compose: ; ./scripts/smoke-compose.sh
 
-e2e-local: ; cd e2e && SMOKE_SID=$$(cd ../backend/api && set -a && . ../../.env && set +a && \
-	go run ./cmd/admincli mint-session --email smoke@alpham.local --role admin) BASE_URL=http://localhost pnpm test
+e2e-local:
+	@sid=$$(cd backend/api && set -a && . ../../.env && set +a && \
+		go run ./cmd/admincli mint-session --email smoke@alpham.local --role admin) \
+		|| { echo "e2e-local: mint-session failed (is the dev stack up? is .env present?)" >&2; exit 1; }; \
+	[ -n "$$sid" ] || { echo "e2e-local: mint-session returned an empty session id" >&2; exit 1; }; \
+	cd e2e && SMOKE_SID="$$sid" BASE_URL=http://localhost pnpm test
