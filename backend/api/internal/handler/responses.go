@@ -1,0 +1,60 @@
+package handler
+
+import (
+	"encoding/json"
+	"net/http"
+
+	"github.com/alpham/api/internal/httpx"
+)
+
+type problemResp struct{ p httpx.Problem }
+
+func newProblem(reqID string, status int, code, detail string) problemResp {
+	return problemResp{httpx.Problem{Type: "https://alpham.local/problems/" + code, Title: http.StatusText(status),
+		Status: status, Detail: detail, Code: code, RequestID: reqID}}
+}
+
+func (r problemResp) write(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(r.p.Status)
+	return json.NewEncoder(w).Encode(r.p)
+}
+
+func (r problemResp) VisitAuthGoogleLoginResponse(w http.ResponseWriter) error    { return r.write(w) }
+func (r problemResp) VisitAuthGoogleCallbackResponse(w http.ResponseWriter) error { return r.write(w) }
+func (r problemResp) VisitAuthLogoutResponse(w http.ResponseWriter) error         { return r.write(w) }
+func (r problemResp) VisitAuthLogoutAllResponse(w http.ResponseWriter) error      { return r.write(w) }
+func (r problemResp) VisitGetMeResponse(w http.ResponseWriter) error              { return r.write(w) }
+func (r problemResp) VisitAdminListUsersResponse(w http.ResponseWriter) error     { return r.write(w) }
+func (r problemResp) VisitAdminUpdateUserResponse(w http.ResponseWriter) error    { return r.write(w) }
+func (r problemResp) VisitAdminListAuditLogsResponse(w http.ResponseWriter) error { return r.write(w) }
+func (r problemResp) VisitSystemPingAnalysisResponse(w http.ResponseWriter) error { return r.write(w) }
+func (r problemResp) VisitChatDemoStreamResponse(w http.ResponseWriter) error     { return r.write(w) }
+
+type redirectResp struct {
+	location string
+	cookies  []*http.Cookie
+}
+
+func (r redirectResp) write(w http.ResponseWriter) error {
+	for _, c := range r.cookies {
+		http.SetCookie(w, c)
+	}
+	w.Header().Set("Location", r.location)
+	w.WriteHeader(http.StatusFound)
+	return nil
+}
+func (r redirectResp) VisitAuthGoogleLoginResponse(w http.ResponseWriter) error    { return r.write(w) }
+func (r redirectResp) VisitAuthGoogleCallbackResponse(w http.ResponseWriter) error { return r.write(w) }
+
+type noContentResp struct{ cookies []*http.Cookie }
+
+func (r noContentResp) write(w http.ResponseWriter) error {
+	for _, c := range r.cookies {
+		http.SetCookie(w, c)
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+func (r noContentResp) VisitAuthLogoutResponse(w http.ResponseWriter) error    { return r.write(w) }
+func (r noContentResp) VisitAuthLogoutAllResponse(w http.ResponseWriter) error { return r.write(w) }
