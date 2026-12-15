@@ -1,5 +1,5 @@
 COMPOSE_DEV = docker compose -f deploy/compose/docker-compose.dev.yml
-.PHONY: up down ps check-dev gen gen-check test lint migrate seed dev db-reset dev-login dev-down smoke-compose
+.PHONY: up down ps check-dev gen gen-check test lint migrate seed dev db-reset dev-login dev-down smoke-compose e2e-local
 up: ; $(COMPOSE_DEV) up -d --wait postgres redis
 down: ; $(COMPOSE_DEV) down
 ps: ; $(COMPOSE_DEV) ps
@@ -17,3 +17,6 @@ dev-login: ; @cd backend/api && set -a && . ../../.env && set +a && \
 dev: ; $(MAKE) up migrate && $(COMPOSE_DEV) --profile full up -d --build --wait
 dev-down: ; $(COMPOSE_DEV) --profile full down
 smoke-compose: ; ./scripts/smoke-compose.sh
+
+e2e-local: ; cd e2e && SMOKE_SID=$$(cd ../backend/api && set -a && . ../../.env && set +a && \
+	go run ./cmd/admincli mint-session --email smoke@alpham.local --role admin) BASE_URL=http://localhost pnpm test
