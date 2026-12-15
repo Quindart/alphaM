@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { streamSSE } from "@/lib/sse";
 
@@ -6,6 +6,8 @@ export function SseDemoPage() {
   const [text, setText] = useState("");
   const [running, setRunning] = useState(false);
   const ctrl = useRef<AbortController | null>(null);
+
+  useEffect(() => () => ctrl.current?.abort(), []);
 
   async function run() {
     ctrl.current?.abort();
