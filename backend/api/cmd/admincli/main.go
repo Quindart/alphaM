@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -58,11 +59,11 @@ func main() {
 		}
 		fmt.Println(sid)
 	case "revoke-sessions":
-		u, err := repo.Q.UpsertUserByGoogleSub(ctx, db.UpsertUserByGoogleSubParams{GoogleSub: "cli:" + *email, Email: *email, Name: *email, Role: db.UserRoleUser})
-		if err != nil {
-			log.Fatal(err)
-		}
-		if err := store.DeleteAllForUser(ctx, service.UUIDString(u)); err != nil {
+		if err := service.RevokeSessionsByEmail(ctx, repo, store, *email); err != nil {
+			if errors.Is(err, service.ErrUserNotFound) {
+				fmt.Fprintln(os.Stderr, "no such user")
+				os.Exit(1)
+			}
 			log.Fatal(err)
 		}
 		fmt.Println("revoked")

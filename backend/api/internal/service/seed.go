@@ -7,6 +7,7 @@ import (
 	"github.com/alpham/api/internal/auth"
 	"github.com/alpham/api/internal/repository"
 	"github.com/alpham/api/internal/repository/db"
+	"github.com/jackc/pgx/v5"
 )
 
 // SeedUsers uses the same "cli:<email>" google_sub as MintSession so seeded and
@@ -48,4 +49,19 @@ func MintSession(ctx context.Context, repo *repository.Repo, store *auth.Store, 
 	}
 	_ = Audit(ctx, repo, UUIDString(u), "session.mint", UUIDString(u), "cli", nil)
 	return sess.ID, nil
+}
+
+var ErrUserNotFound = errors.New("user not found")
+
+// RevokeSessionsByEmail deletes all sessions of an existing user. Read-only on
+// the users table: an unknown email returns ErrUserNotFound and inserts nothing.
+func RevokeSessionsByEmail(ctx context.Context, repo *repository.Repo, store *auth.Store, email string) error {
+	u, err := repo.Q.GetUserByEmail(ctx, email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrUserNotFound
+	}
+	if err != nil {
+		return err
+	}
+	return store.DeleteAllForUser(ctx, UUIDString(u))
 }

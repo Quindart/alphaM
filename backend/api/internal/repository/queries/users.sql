@@ -18,3 +18,6 @@ LIMIT @lim;
 
 -- name: UpdateUserRoleStatus :one
 UPDATE core.users SET role = @role, status = @status WHERE id = @id RETURNING *;
+
+-- name: GetUserByEmail :one
+SELECT * FROM core.users WHERE email = @email;
