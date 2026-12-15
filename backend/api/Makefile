@@ -1,7 +1,8 @@
 .PHONY: test lint run gen migrate seed sqlc gen-openapi
+GOLANGCI ?= go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.6.2
 SQLC ?= go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.30.0
 test: ; go test -race ./...
-lint: ; golangci-lint run ./...
+lint: ; $(GOLANGCI) run ./...
 run: ; air -c .air.toml
 sqlc: ; $(SQLC) generate
 gen: ; $(SQLC) generate && $(MAKE) gen-openapi

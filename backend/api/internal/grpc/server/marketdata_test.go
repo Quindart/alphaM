@@ -16,7 +16,7 @@ func TestPing(t *testing.T) {
 	}
 	defer srv.Stop()
 	conn, _ := grpc.NewClient(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	resp, err := alphamv1.NewMarketDataServiceClient(conn).Ping(context.Background(), &alphamv1.PingRequest{Message: "hi"})
 	if err != nil || resp.Message != "hi" || resp.Service != "api" {
 		t.Fatalf("%v %+v", err, resp)
