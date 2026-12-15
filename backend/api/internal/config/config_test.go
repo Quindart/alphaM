@@ -39,3 +39,50 @@ func TestLoadRequiresDatabase(t *testing.T) {
 		t.Fatal("expected error")
 	}
 }
+
+func setBase(t *testing.T, appEnv string) {
+	t.Setenv("APP_ENV", appEnv)
+	t.Setenv("DATABASE_URL_API", "postgres://x")
+	t.Setenv("REDIS_URL", "redis://x")
+	t.Setenv("ALLOWED_ORIGINS", "https://alpham.example")
+	t.Setenv("GOOGLE_CLIENT_ID", "id")
+	t.Setenv("GOOGLE_CLIENT_SECRET", "secret")
+	t.Setenv("GOOGLE_REDIRECT_URL", "https://alpham.example/api/v1/auth/google/callback")
+}
+
+func TestLoadRejectsUnknownEnv(t *testing.T) {
+	for _, e := range []string{"production", "Prod", "local"} {
+		setBase(t, e)
+		if _, err := Load(); err == nil {
+			t.Fatalf("APP_ENV=%q must be rejected", e)
+		}
+	}
+	for _, e := range []string{"dev", "test", "staging", "prod"} {
+		setBase(t, e)
+		if _, err := Load(); err != nil {
+			t.Fatalf("APP_ENV=%q: %v", e, err)
+		}
+	}
+}
+
+func TestLoadStrictInStagingAndProd(t *testing.T) {
+	for _, e := range []string{"staging", "prod"} {
+		setBase(t, e)
+		t.Setenv("ALLOWED_ORIGINS", "https://a.example, http://b.example")
+		if _, err := Load(); err == nil {
+			t.Fatalf("%s: http origin must be rejected", e)
+		}
+		for _, k := range []string{"GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URL"} {
+			setBase(t, e)
+			t.Setenv(k, "")
+			if _, err := Load(); err == nil {
+				t.Fatalf("%s: empty %s must be rejected", e, k)
+			}
+		}
+		setBase(t, e)
+		c, err := Load()
+		if err != nil || !c.CookieSecure {
+			t.Fatalf("%s: %v secure=%v", e, err, c != nil && c.CookieSecure)
+		}
+	}
+}

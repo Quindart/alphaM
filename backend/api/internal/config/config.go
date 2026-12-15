@@ -63,6 +63,20 @@ func Load() (*Config, error) {
 		c.AdminEmails[strings.ToLower(e)] = true
 	}
 	c.CookieSecure = c.Env != "dev"
+	switch c.Env {
+	case "dev", "test":
+	case "staging", "prod":
+		for _, o := range c.AllowedOrigins {
+			if !strings.HasPrefix(o, "https://") {
+				return nil, errors.New("ALLOWED_ORIGINS entries must start with https:// when APP_ENV is " + c.Env)
+			}
+		}
+		if c.GoogleClientID == "" || c.GoogleClientSecret == "" || c.GoogleRedirectURL == "" {
+			return nil, errors.New("GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URL are required when APP_ENV is " + c.Env)
+		}
+	default:
+		return nil, errors.New("APP_ENV must be one of dev, test, staging, prod")
+	}
 	if c.DatabaseURL == "" {
 		return nil, errors.New("DATABASE_URL_API is required")
 	}
