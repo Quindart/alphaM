@@ -184,6 +184,7 @@ Code sinh ra được commit; CI chạy `make gen && git diff --exit-code`.
 | nginx | nginx:alpine (dùng chung staging/prod) | 80, 443 | edge |
 | api | ghcr.io/<org>/alpham-api | 8080, 50052 | edge, internal |
 | analysis | ghcr.io/<org>/alpham-analysis | 50051, 8000 | internal |
+| analysis-worker | cùng image analysis, lệnh worker (APScheduler, thêm ở #3) | — | internal |
 | postgres | pgvector/pgvector:pg16 | 5432 | internal |
 | redis | redis:7-alpine (AOF) | 6379 | internal |
 | migrate | job một lần: golang-migrate → alembic | — | internal |

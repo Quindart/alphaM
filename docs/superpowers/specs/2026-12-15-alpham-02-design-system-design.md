@@ -15,7 +15,8 @@
 | Font | Poppins cho chữ, Roboto Mono cho số |
 | Cỡ chữ | 12 / 13 / 14px trong app; landing được phép lớn hơn ở hero |
 | Hình khối | Kiểu Swiss: radius 2px, kẻ 1px, không shadow, mật độ dày (hàng 24px) |
-| Chuyển động | framer-motion cho UI; CSS nháy ô giá 600ms; react-spring chỉ cho chỉ số tổng quan |
+| Chuyển động | framer-motion cho UI; CSS nháy ô giá 600ms (tùy chọn, chỉ watchlist/panel chi tiết); react-spring chỉ cho chỉ số tổng quan |
+| Bảng điện | **Không có** (quyết định ở #3): giá lấy khi cần, không polling liên tục |
 | Catalog component | Không có (không Storybook); spec + code trong `shared/ui/` |
 | Chatbot | Dock phải; bot chỉ điều hướng/hiển thị, tự thực hiện, có hoàn tác |
 | Integrations | Chỉ admin, toàn hệ thống; form sinh động từ schema provider |
@@ -56,7 +57,7 @@ Yêu cầu: mỗi màu đạt tương phản ≥ 4.5:1 trên `bg` và `surface`;
 | `text-xs` | Poppins | 12 / 16 | 400 | nhãn, header bảng |
 | `text-sm` | Poppins | 13 / 20 | 400 | nội dung, chat |
 | `text-md` | Poppins | 14 / 20 | 500 | tiêu đề panel, trang |
-| `num-xs` | Roboto Mono | 12 / 16 | 400 | ô bảng điện, trục chart |
+| `num-xs` | Roboto Mono | 12 / 16 | 400 | ô số trong bảng, trục chart |
 | `num-md` | Roboto Mono | 14 / 20 | 500 | chỉ số tổng quan |
 
 - Weight cho phép: 400, 500, 600.
@@ -93,7 +94,7 @@ Statusbar 24px: phiên giao dịch · nguồn dữ liệu đang dùng · kết n
 
 ### 4.2 `PriceCell`
 - **Màu chữ** so với TC/trần/sàn: `= trần` tím · `> TC` xanh lá · `= TC` vàng · `< TC` đỏ · `= sàn` xanh lam.
-- **Nháy nền** so với giá liền trước: lên → `mkt-up-flash`, xuống → `mkt-down-flash`, chỉ đổi khối lượng → xám; 600ms, CSS transition.
+- **Nháy nền (tùy chọn, prop `flash`)** — chỉ bật ở watchlist và panel chi tiết mã khi giá được làm mới; so với giá liền trước: lên → `mkt-up-flash`, xuống → `mkt-down-flash`, chỉ đổi khối lượng → xám; 600ms, CSS transition.
 - Trần/sàn thêm ký hiệu `▲▲` / `▼▼`.
 - `aria-label` đầy đủ, ví dụ "FPT 121.5, tăng 1.2%".
 - Định dạng (`shared/lib/format.ts`): giá theo nghìn đồng, 2 chữ số thập phân; khối lượng phân tách hàng nghìn hoặc rút gọn (K/M/B).
@@ -108,7 +109,7 @@ Hover → `surface-raised`; chọn → `border-strong`; focus → ring trắng 1
 | Công cụ | Phạm vi | Thông số |
 |---|---|---|
 | framer-motion | dialog, sheet, popover, chuyển trang, (#6) kéo thả | 150–200ms, ease-out, chỉ opacity/transform |
-| CSS transition | nháy ô giá | 600ms |
+| CSS transition | nháy ô giá (tùy chọn) | 600ms |
 | react-spring | VN-Index, điểm rủi ro, P/L | spring không nảy |
 | `prefers-reduced-motion` | toàn app | tắt chuyển động; ô giá chỉ đổi màu |
 
@@ -141,7 +142,6 @@ Module `features/chat/actions/`: mỗi `type` = schema zod + handler (gọi stor
 | `open_chart` | `{symbol, timeframe}` | mở/đưa panel chart lên trước |
 | `set_timeframe` | `{panelId?, timeframe}` | đổi khung thời gian |
 | `toggle_indicator` | `{panelId?, indicator, params?, on}` | thêm/bỏ chỉ báo |
-| `filter_board` | `{exchange?, sector?, zone?, sort?}` | lọc/sắp xếp bảng điện |
 | `highlight` | `{target, symbol?}` | viền sáng panel/hàng 1.5s |
 | `navigate` | `{route}` | chỉ route trong allowlist |
 
@@ -163,12 +163,14 @@ Quy tắc:
 - Mọi thay đổi ghi `audit_logs` (#1).
 - Backend (mã hóa AES-256-GCM với `INTEGRATIONS_MASTER_KEY` trong `.env`, schema provider, hot-reload qua Redis Pub/Sub, circuit breaker + failover, mô hình dữ liệu chuẩn hóa) thiết kế ở **#3**. Khóa master đã được chốt.
 
-Danh sách provider ứng viên (cần xác minh ở #3): SSI FastConnect, DNSE OpenAPI, FiinGroup, FireAnt, vnstock, TCBS/VNDirect public (chỉ dự phòng); RSS CafeF/Vietstock/VnExpress/NDH, công bố thông tin HOSE/HNX; FRED, World Bank, Vietcombank/NHNN; Finnhub, Twelve Data, Alpha Vantage; OpenAI, Anthropic, Gemini, embedding (OpenAI, Voyage, Cohere, bge-m3 local); Telegram, Slack, Email.
+Provider đã chốt ở #3: `vnstock` + `rss` hoạt động; `ssi_fastconnect` (secret: `consumer_id`, `consumer_secret`, `private_key` nhiều dòng; `api_url`, `stream_url`) và `ssi_mcp` (kiểu `oauth`) hiển thị "Chưa khả dụng" cho tới khi có adapter. `SchemaForm` hỗ trợ kiểu field: `string`, `url`, `secret`, `secret_multiline`, `string_list`, `oauth` (nút "Kết nối").
+
+Danh sách provider ứng viên khác (chưa xác minh): SSI FastConnect, DNSE OpenAPI, FiinGroup, FireAnt, vnstock, TCBS/VNDirect public (chỉ dự phòng); RSS CafeF/Vietstock/VnExpress/NDH, công bố thông tin HOSE/HNX; FRED, World Bank, Vietcombank/NHNN; Finnhub, Twelve Data, Alpha Vantage; OpenAI, Anthropic, Gemini, embedding (OpenAI, Voyage, Cohere, bge-m3 local); Telegram, Slack, Email.
 
 ## 7. Accessibility và tuân thủ
 
 - Tương phản: chữ ≥ 4.5:1; viền control ≥ 3:1.
-- Bàn phím: toàn bộ app; bảng điện điều hướng bằng mũi tên; phím tắt `⌘K`, `⌘J`, `/`, `Esc`, `⌘Z`.
+- Bàn phím: toàn bộ app; `DataTable` điều hướng bằng mũi tên; phím tắt `⌘K`, `⌘J`, `/`, `Esc`, `⌘Z`.
 - Màu không là kênh duy nhất (aria-label, ký hiệu trần/sàn).
 - **Cưỡng chế:**
   - `tailwind.config` thay hẳn palette mặc định bằng token.
@@ -187,6 +189,6 @@ Danh sách provider ứng viên (cần xác minh ở #3): SSI FastConnect, DNSE 
 1. Token + tailwind config; font tự host.
 2. App shell: topbar, nav, statusbar, Panel, `⌘K`.
 3. Bộ component shadcn đã chỉnh; `DataTable` + `PriceCell` chạy với dữ liệu seed của #1.
-4. Chat dock dùng stream demo của #1: chip ngữ cảnh, thẻ hành động, hoàn tác, 7 hành động (event giả lập tới khi #5 xong).
+4. Chat dock dùng stream demo của #1: chip ngữ cảnh, thẻ hành động, hoàn tác, 6 hành động (event giả lập tới khi #5 xong).
 5. Trang Integrations với `SchemaForm` chạy trên schema mẫu (backend thật ở #3).
 6. ESLint + test tương phản chặn được vi phạm.
