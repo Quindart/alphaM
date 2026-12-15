@@ -75,17 +75,21 @@ func (s *Server) AdminUpdateUser(ctx context.Context, req gen.AdminUpdateUserReq
 	if err != nil {
 		return s.internal(c, "update_failed", err), nil
 	}
+	var revokeErr error
 	if status == db.UserStatusDisabled {
-		if err := s.Sessions.DeleteAllForUser(c, target); err != nil {
-			return s.internal(c, "revoke_failed", err), nil
-		}
-	} else if role != u.Role {
-		if err := s.Sessions.SetRoleForUser(c, target, string(role)); err != nil {
-			return s.internal(c, "revoke_failed", err), nil
-		}
+		revokeErr = s.Sessions.DeleteAllForUser(c, target)
+	} else {
+		// Always (idempotent) so a retry after a Redis failure still repairs live sessions.
+		revokeErr = s.Sessions.SetRoleForUser(c, target, string(role))
 	}
-	s.audit(c, actor.UserID, "user.update", target,
-		map[string]any{"role": role, "status": status, "prev_role": u.Role, "prev_status": u.Status})
+	meta := map[string]any{"role": role, "status": status, "prev_role": u.Role, "prev_status": u.Status}
+	if revokeErr != nil {
+		meta["revoke_failed"] = true
+	}
+	s.audit(c, actor.UserID, "user.update", target, meta)
+	if revokeErr != nil {
+		return s.internal(c, "revoke_failed", revokeErr), nil
+	}
 	return gen.AdminUpdateUser200JSONResponse(toAPIUser(updated)), nil
 }
 

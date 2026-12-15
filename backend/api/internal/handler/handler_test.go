@@ -250,3 +250,51 @@ func TestRevocationFailureIs500(t *testing.T) {
 		t.Fatalf("patch: %#v", r3)
 	}
 }
+
+func TestRoleChangeRevokeRetry(t *testing.T) {
+	e := newEnv(t)
+	admin := e.login(t, "a1", "boss@x.com")
+	joe := e.login(t, "s1", "joe@x.com")
+	as, err := e.s.Sessions.Get(context.Background(), admin.Value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := e.call("GET", "/api/v1/admin/users", admin, "")
+	var page struct{ Items []map[string]any }
+	_ = json.Unmarshal(w.Body.Bytes(), &page)
+	var joeID string
+	for _, u := range page.Items {
+		if u["email"] == "joe@x.com" {
+			joeID = u["id"].(string)
+		}
+	}
+	role := gen.AdminUpdateUserRequestRole("admin")
+	req := gen.AdminUpdateUserRequestObject{Id: uuid.MustParse(joeID), Body: &gen.AdminUpdateUserJSONRequestBody{Role: &role}}
+	mk := func() *gin.Context {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest("PATCH", "/", nil)
+		c.Set(httpx.RequestIDKey, "r1")
+		c.Set(middleware.SessionKey, as)
+		return c
+	}
+	e.mr.SetError("boom")
+	r1, _ := e.s.AdminUpdateUser(mk(), req)
+	if p, ok := r1.(problemResp); !ok || p.p.Code != "revoke_failed" || p.p.Status != 500 {
+		t.Fatalf("first: %#v", r1)
+	}
+	e.mr.SetError("")
+	if s, _ := e.s.Sessions.Get(context.Background(), joe.Value); s.Role != "user" {
+		t.Fatalf("role should still be stale: %q", s.Role)
+	}
+	r2, _ := e.s.AdminUpdateUser(mk(), req)
+	if _, ok := r2.(gen.AdminUpdateUser200JSONResponse); !ok {
+		t.Fatalf("retry: %#v", r2)
+	}
+	if s, _ := e.s.Sessions.Get(context.Background(), joe.Value); s.Role != "admin" {
+		t.Fatalf("retry must update live session role, got %q", s.Role)
+	}
+	al := e.call("GET", "/api/v1/admin/audit-logs", admin, "")
+	if !strings.Contains(al.Body.String(), `"revoke_failed":true`) {
+		t.Fatalf("audit lacks revoke_failed: %s", al.Body)
+	}
+}
