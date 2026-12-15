@@ -128,6 +128,7 @@ Luồng SSE (endpoint chat do #5 định nghĩa) gồm các event:
 | `token` | `{text}` |
 | `ui_action` | `{id, type, payload}` |
 | `citation` | `{index, title, source, url, published_at}` |
+| `plan_card` | `{symbol, strategy_id, entry_lo, entry_hi, stop, tp1, tp2, qty, expected, warnings[]}` — thẻ kế hoạch, nút [Lưu kế hoạch] do user bấm (#4/#5) |
 | `done` | `{message_id}` |
 | `error` | problem+json |
 
