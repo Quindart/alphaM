@@ -50,6 +50,19 @@ redis.call('DEL', KEYS[1])
 return #ids
 `)
 
+// pruneScript drops index entries whose session key no longer exists, so ids of
+// idle-expired sessions do not accumulate while the index TTL keeps resetting.
+// KEYS[1] = user index set, ARGV[1] = session key prefix.
+var pruneScript = redis.NewScript(`
+local ids = redis.call('SMEMBERS', KEYS[1])
+for _, id in ipairs(ids) do
+  if redis.call('EXISTS', ARGV[1] .. id) == 0 then
+    redis.call('SREM', KEYS[1], id)
+  end
+end
+return #ids
+`)
+
 // setRoleScript rewrites the role on every live session of a user, keeping
 // each TTL. Dead ids are pruned from the index instead of being re-created.
 // KEYS[1] = user index set, ARGV[1] = session key prefix, ARGV[2] = role.
@@ -85,6 +98,9 @@ func (s *Store) Create(ctx context.Context, userID, role, ip, ua string) (Sessio
 	sess := Session{ID: id, UserID: userID, Role: role, IP: ip, UA: ua, CreatedAt: s.Now().UTC()}
 	b, err := json.Marshal(sess)
 	if err != nil {
+		return Session{}, err
+	}
+	if err := pruneScript.Run(ctx, s.rdb, []string{userKey(userID)}, sessionKeyPrefix).Err(); err != nil {
 		return Session{}, err
 	}
 	pipe := s.rdb.TxPipeline()

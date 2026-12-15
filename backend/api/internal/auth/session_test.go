@@ -216,3 +216,16 @@ func TestSetRoleDoesNotResurrectDeadSession(t *testing.T) {
 		t.Fatalf("live session role not updated: %+v", got)
 	}
 }
+
+func TestCreatePrunesIdleExpiredIDs(t *testing.T) {
+	s, mr, _ := newStore(t)
+	dead := create(t, s, "u1")
+	mr.Del("session:" + dead.ID) // simulate idle expiry while still indexed
+	fresh := create(t, s, "u1")
+	if isMember(t, mr, "user_sessions:u1", dead.ID) {
+		t.Fatal("expired id not pruned on create")
+	}
+	if !isMember(t, mr, "user_sessions:u1", fresh.ID) {
+		t.Fatal("new id not indexed")
+	}
+}
