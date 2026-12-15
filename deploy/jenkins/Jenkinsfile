@@ -1,6 +1,6 @@
 // Multibranch Pipeline -> Build Configuration -> Script Path = deploy/jenkins/Jenkinsfile
 // Agent requirements: docker (+buildx), go >= 1.26, buf, node/pnpm, uv, trivy, shellcheck.
-// Jenkins credential IDs: ghcr-token, vps-ssh, alpham-staging-env, alpham-prod-env.
+// Jenkins credential IDs: ghcr-token, vps-ssh. Server .env files are provisioned by hand on the VPS (see deploy/README.md).
 // Global env vars (Manage Jenkins -> System): VPS_HOST, STAGING_HOST, PROD_HOST.
 pipeline {
   agent any
@@ -97,6 +97,7 @@ pipeline {
     }
     stage('Approve prod') {
       when { buildingTag() }
+      agent none
       steps { timeout(time: 24, unit: 'HOURS') { input message: "Deploy ${IMAGE_TAG} to prod?", ok: 'Deploy' } }
     }
     stage('Deploy prod') {
@@ -109,6 +110,7 @@ pipeline {
     }
   }
   post {
+    always { sh 'docker logout ghcr.io || true' }
     failure { echo "Build failed: ${env.BUILD_URL}" }  // notification channel: spec #1 open question
   }
 }
@@ -124,18 +126,9 @@ def deployTo(String envName) {
 }
 
 def smoke(String envName) {
-  sshagent(['vps-ssh']) {
-    script {
-      def sid = sh(returnStdout: true, script: """
-        ssh deploy@\$VPS_HOST 'docker exec alpham-${envName}-api-1 /admincli mint-session --email smoke@alpham.local --role admin'
-      """).trim()
-      try {
-        withEnv(["SMOKE_SID=${sid}", "BASE_URL=https://${envName == 'prod' ? env.PROD_HOST : env.STAGING_HOST}"]) {
-          sh 'cd e2e && pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium && pnpm test'
-        }
-      } finally {
-        sh "ssh deploy@\$VPS_HOST 'docker exec alpham-${envName}-api-1 /admincli revoke-sessions --email smoke@alpham.local'"
-      }
-    }
+  // Unauthenticated smoke only: no SMOKE_SID, so the authenticated e2e test auto-skips (e2e/ arrives in Task 17).
+  def host = (envName == 'prod') ? env.PROD_HOST : env.STAGING_HOST
+  withEnv(["BASE_URL=https://${host}"]) {
+    sh 'cd e2e && pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium && pnpm test'
   }
 }

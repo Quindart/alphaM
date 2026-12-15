@@ -1,2 +1,10 @@
 #!/usr/bin/env bash
 echo "docker $* [IMAGE_TAG=${IMAGE_TAG:-}]" >> "$FAKE_LOG"
+# FAKE_FAIL_ON=<substring of args> [FAKE_FAIL_TAG=<IMAGE_TAG>] -> fail that call
+if [[ -n "${FAKE_FAIL_ON:-}" && "$*" == *"$FAKE_FAIL_ON"* && "${IMAGE_TAG:-}" == "${FAKE_FAIL_TAG:-${IMAGE_TAG:-}}" ]]; then exit 1; fi
+if [[ "$1" == inspect ]]; then
+  [[ "${FAKE_NO_DB:-}" == 1 ]] && exit 1
+  echo true
+fi
+[[ "$*" == *pg_dump* ]] && echo PGDMP
+exit 0
