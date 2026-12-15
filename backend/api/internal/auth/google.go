@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"strings"
 	"time"
 
@@ -71,12 +72,30 @@ type pendingState struct {
 	RedirectTo string `json:"redirect_to"`
 }
 
-// safeRedirect chỉ cho phép đường dẫn nội bộ bắt đầu bằng /app.
+// safeRedirect only allows internal paths equal to /app or under /app/.
 func safeRedirect(p string) string {
-	if strings.HasPrefix(p, "/app") && !strings.HasPrefix(p, "//") {
-		return p
+	const fallback = "/app"
+	if p != "/app" && !strings.HasPrefix(p, "/app/") {
+		return fallback
 	}
-	return "/app"
+	if strings.Contains(p, "\\") || strings.Contains(p, "//") {
+		return fallback
+	}
+	for _, r := range p {
+		if r < 0x20 || r == 0x7f {
+			return fallback
+		}
+	}
+	u, err := url.Parse(p)
+	if err != nil || u.Scheme != "" || u.Host != "" || u.Opaque != "" {
+		return fallback
+	}
+	for _, seg := range strings.Split(u.Path, "/") {
+		if seg == "." || seg == ".." {
+			return fallback
+		}
+	}
+	return p
 }
 
 func (g *Google) Begin(ctx context.Context, redirectTo string) (string, error) {
