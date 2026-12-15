@@ -10,9 +10,19 @@ set -a
 . "$ROOT/$ENV/.env"
 set +a
 CONTAINER="alpham-$ENV-postgres-1"
-if [[ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null || true)" != true ]]; then
+rc=0
+state=$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>&1) || rc=$?
+if (( rc == 0 )); then
+  if [[ "$state" != true ]]; then
+    echo "ERROR: $CONTAINER exists but is not running - refusing to continue without a backup" >&2
+    exit 1
+  fi
+elif [[ "$state" == *"No such object"* || "$state" == *"No such container"* ]] && [[ ! -f "$ROOT/$ENV/current_tag" ]]; then
   echo "!!! no database container yet - skipping backup (bootstrap) !!!" >&2
   exit 0
+else
+  echo "ERROR: cannot inspect $CONTAINER (docker said: $state) - aborting backup" >&2
+  exit 1
 fi
 OUT="$DIR/alpham-$(date -u +%Y%m%dT%H%M%SZ).dump"
 if ! docker exec "$CONTAINER" pg_dump -U postgres -d alpham -Fc > "$OUT" || [[ ! -s "$OUT" ]]; then

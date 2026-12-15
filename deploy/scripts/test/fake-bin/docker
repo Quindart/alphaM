@@ -3,8 +3,12 @@ echo "docker $* [IMAGE_TAG=${IMAGE_TAG:-}]" >> "$FAKE_LOG"
 # FAKE_FAIL_ON=<substring of args> [FAKE_FAIL_TAG=<IMAGE_TAG>] -> fail that call
 if [[ -n "${FAKE_FAIL_ON:-}" && "$*" == *"$FAKE_FAIL_ON"* && "${IMAGE_TAG:-}" == "${FAKE_FAIL_TAG:-${IMAGE_TAG:-}}" ]]; then exit 1; fi
 if [[ "$1" == inspect ]]; then
-  [[ "${FAKE_NO_DB:-}" == 1 ]] && exit 1
-  echo true
+  case "${FAKE_INSPECT:-running}" in
+    missing) echo "Error: No such object: $4" >&2; exit 1 ;;
+    stopped) echo false; exit 0 ;;
+    error)   echo "permission denied while trying to connect to the Docker daemon socket" >&2; exit 1 ;;
+    *)       echo true ;;
+  esac
 fi
 [[ "$*" == *pg_dump* ]] && echo PGDMP
 exit 0

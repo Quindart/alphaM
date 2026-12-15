@@ -89,9 +89,21 @@ grep -q "up -d --no-deps api analysis web \[IMAGE_TAG=v1\]" "$FAKE_LOG" || fail 
 # 9. backup with no postgres container: loud skip, exit 0, no dump; failed rclone still aborts
 setup_prod 'R2_REMOTE=r2:bk/prod
 '
-err=$(FAKE_NO_DB=1 "$SCRIPTS/backup.sh" prod 2>&1 >/dev/null) || fail "bootstrap skip must exit 0"
+# (a) never deployed (no current_tag) + container missing -> skip
+err=$(FAKE_INSPECT=missing "$SCRIPTS/backup.sh" prod 2>&1 >/dev/null) || fail "bootstrap skip must exit 0"
 [[ "$err" == *"no database container yet"* ]] || fail "missing bootstrap warning"
 ! grep -q pg_dump "$FAKE_LOG" || fail "pg_dump ran without container"
+# (b) deployed before (current_tag) + container stopped -> abort
+echo v1 > "$ALPHAM_ROOT/prod/current_tag"
+if FAKE_INSPECT=stopped "$SCRIPTS/backup.sh" prod >/dev/null 2>&1; then fail "stopped container must abort"; fi
+# deployed before + container missing -> abort too
+if FAKE_INSPECT=missing "$SCRIPTS/backup.sh" prod >/dev/null 2>&1; then fail "missing container after first deploy must abort"; fi
+# (c) other inspect error, even without current_tag -> abort
+rm "$ALPHAM_ROOT/prod/current_tag"
+if FAKE_INSPECT=error "$SCRIPTS/backup.sh" prod >/dev/null 2>&1; then fail "docker error must abort"; fi
+# stopped container without current_tag -> abort
+if FAKE_INSPECT=stopped "$SCRIPTS/backup.sh" prod >/dev/null 2>&1; then fail "stopped container must abort (bootstrap)"; fi
+# failed rclone still aborts
 RC=$(mktemp -d); trap 'rm -rf "$RC"' EXIT
 printf '#!/usr/bin/env bash\nexit 1\n' > "$RC/rclone"; chmod +x "$RC/rclone"
 if PATH="$RC:$PATH" "$SCRIPTS/backup.sh" prod >/dev/null 2>&1; then fail "rclone failure must abort"; fi
