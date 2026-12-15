@@ -1,0 +1,35 @@
+users:
+  get:
+    operationId: adminListUsers
+    tags: [admin]
+    parameters:
+      - $ref: ../schemas/common.yml#/Cursor
+      - $ref: ../schemas/common.yml#/Limit
+    responses:
+      '200': { description: Users, content: { application/json: { schema: { $ref: ../schemas/user.yml#/UserPage } } } }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+user:
+  patch:
+    operationId: adminUpdateUser
+    tags: [admin]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: ../schemas/user.yml#/AdminUpdateUserRequest } } }
+    responses:
+      '200': { description: Updated, content: { application/json: { schema: { $ref: ../schemas/user.yml#/User } } } }
+      '400': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }
+auditLogs:
+  get:
+    operationId: adminListAuditLogs
+    tags: [admin]
+    parameters:
+      - $ref: ../schemas/common.yml#/Cursor
+      - $ref: ../schemas/common.yml#/Limit
+    responses:
+      '200': { description: Audit logs, content: { application/json: { schema: { $ref: ../schemas/user.yml#/AuditLogPage } } } }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
