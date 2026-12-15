@@ -1,17 +1,17 @@
 version: v2
 plugins:
-  - remote: buf.build/protocolbuffers/go
+  - remote: buf.build/protocolbuffers/go:v1.36.12
     out: ../backend/api/internal/grpc/gen
     opt: paths=source_relative
-  - remote: buf.build/grpc/go
+  - remote: buf.build/grpc/go:v1.6.2
     out: ../backend/api/internal/grpc/gen
     opt: paths=source_relative
-  - remote: buf.build/protocolbuffers/python
+  - remote: buf.build/protocolbuffers/python:v37.0
     out: ../backend/analysis/app/grpc/gen
-  - remote: buf.build/grpc/python
+  - remote: buf.build/grpc/python:v1.82.0
     out: ../backend/analysis/app/grpc/gen
-  - remote: buf.build/protocolbuffers/pyi
+  - remote: buf.build/protocolbuffers/pyi:v37.0
     out: ../backend/analysis/app/grpc/gen
-  - remote: buf.build/community/pseudomuto-doc
+  - remote: buf.build/community/pseudomuto-doc:v1.5.1
     out: ../docs/grpc
     opt: markdown,index.md

@@ -1,5 +1,5 @@
 // Multibranch Pipeline -> Build Configuration -> Script Path = deploy/jenkins/Jenkinsfile
-// Agent requirements: docker (+buildx), go >= 1.26, buf, node/pnpm, uv, trivy, shellcheck.
+// Agent requirements: docker (+buildx), go >= 1.26 (golangci-lint, sqlc, oapi-codegen run via `go run`, pinned in the Makefiles), buf, node/pnpm, uv, trivy, shellcheck.
 // Jenkins credential IDs: ghcr-token, vps-ssh. Server .env files are provisioned by hand on the VPS (see deploy/README.md).
 // Global env vars (Manage Jenkins -> System): VPS_HOST, STAGING_HOST, PROD_HOST.
 pipeline {
@@ -16,8 +16,10 @@ pipeline {
       steps {
         script {
           def base = env.TAG_NAME ? 'HEAD~1' : (env.GIT_PREVIOUS_SUCCESSFUL_COMMIT ?: 'HEAD~1')
-          def changed = sh(script: "git diff --name-only ${base} HEAD || true", returnStdout: true).trim()
-          def all = env.TAG_NAME != null || changed.contains('deploy/jenkins/') || changed.contains('proto/') || changed.contains('deploy/')
+          // A failing diff (shallow clone, unknown base) must never silently skip tests: treat as "everything changed".
+          def diffRc = sh(script: "git diff --name-only ${base} HEAD > .changed-files", returnStatus: true)
+          def changed = diffRc == 0 ? readFile('.changed-files').trim() : ''
+          def all = diffRc != 0 || env.TAG_NAME != null || changed.contains('deploy/jenkins/') || changed.contains('proto/') || changed.contains('deploy/')
           env.CH_API      = (all || changed.contains('backend/api/')).toString()
           env.CH_ANALYSIS = (all || changed.contains('backend/analysis/')).toString()
           env.CH_WEB      = (all || changed.contains('frontend/') || changed.contains('backend/api/api/')).toString()
@@ -27,7 +29,15 @@ pipeline {
     }
     stage('Contracts') {
       steps {
-        sh 'cd proto && buf lint && buf breaking --against ".git#branch=main,subdir=proto"'
+        sh 'git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main'
+        // First run: main has no proto/ yet, so there is nothing to compare against.
+        sh '''cd proto && buf lint
+          if git cat-file -e refs/remotes/origin/main:proto 2>/dev/null; then
+            buf breaking --against "../.git#ref=refs/remotes/origin/main,subdir=proto"
+          else
+            echo "origin/main has no proto/ yet: skipping buf breaking"
+          fi'''
+        sh 'cd frontend/app && pnpm install --frozen-lockfile'
         sh 'make gen-check'
       }
     }
