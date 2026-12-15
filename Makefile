@@ -1,0 +1,13 @@
+COMPOSE_DEV = docker compose -f deploy/compose/docker-compose.dev.yml
+.PHONY: up down ps check-dev gen gen-check test lint migrate seed dev db-reset
+up: ; $(COMPOSE_DEV) up -d --wait postgres redis
+down: ; $(COMPOSE_DEV) down
+ps: ; $(COMPOSE_DEV) ps
+check-dev: up ; ./scripts/check-dev-stack.sh
+db-reset: ; $(COMPOSE_DEV) down -v && $(MAKE) up migrate seed
+gen: ; $(MAKE) -C proto gen && $(MAKE) -C backend/api gen && $(MAKE) -C frontend/app gen
+gen-check: gen ; git diff --exit-code
+test: ; $(MAKE) -C backend/api test && $(MAKE) -C backend/analysis test && $(MAKE) -C frontend/app test
+lint: ; $(MAKE) -C backend/api lint && $(MAKE) -C backend/analysis lint && $(MAKE) -C frontend/app lint
+migrate: ; $(MAKE) -C backend/api migrate && $(MAKE) -C backend/analysis migrate
+seed: ; $(MAKE) -C backend/api seed
