@@ -1,0 +1,32 @@
+@import "tailwindcss";
+@import "@fontsource/poppins/400.css";
+@import "@fontsource/poppins/500.css";
+@import "@fontsource/roboto-mono/400.css";
+
+@theme {
+  --color-bg: #0b0b0b;
+  --color-surface: #111111;
+  --color-surface-raised: #181818;
+  --color-border: #232323;
+  --color-border-strong: #333333;
+  --color-text: #ededed;
+  --color-text-muted: #8c8c8c;
+  --color-text-disabled: #555555;
+  --color-primary: #ffffff;
+  --color-ceiling: #c084fc;
+  --color-up: #22c55e;
+  --color-ref: #eab308;
+  --color-down: #ef4444;
+  --color-floor: #38bdf8;
+  --font-sans: "Poppins", system-ui, sans-serif;
+  --font-mono: "Roboto Mono", ui-monospace, monospace;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --radius-sm: 2px;
+  --radius: 2px;
+}
+
+html, body, #root { height: 100%; }
+body { background: var(--color-bg); color: var(--color-text); font-family: var(--font-sans); font-size: 13px; }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
