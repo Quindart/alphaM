@@ -13,6 +13,8 @@ import (
 
 var ErrSessionNotFound = errors.New("session not found")
 
+const sessionKeyPrefix = "session:"
+
 type Session struct {
 	ID        string    `json:"id"`
 	UserID    string    `json:"user_id"`
@@ -33,8 +35,39 @@ func NewStore(rdb redis.UniversalClient, ttl, maxAge time.Duration) *Store {
 	return &Store{rdb: rdb, ttl: ttl, maxAge: maxAge, Now: time.Now}
 }
 
-func sessKey(id string) string     { return "session:" + id }
+func sessKey(id string) string     { return sessionKeyPrefix + id }
 func userKey(userID string) string { return "user_sessions:" + userID }
+
+// deleteAllScript removes every session listed for the user, then the index
+// set itself. Running as one script makes it atomic with respect to Create.
+// KEYS[1] = user index set, ARGV[1] = session key prefix.
+var deleteAllScript = redis.NewScript(`
+local ids = redis.call('SMEMBERS', KEYS[1])
+for _, id in ipairs(ids) do
+  redis.call('DEL', ARGV[1] .. id)
+end
+redis.call('DEL', KEYS[1])
+return #ids
+`)
+
+// setRoleScript rewrites the role on every live session of a user, keeping
+// each TTL. Dead ids are pruned from the index instead of being re-created.
+// KEYS[1] = user index set, ARGV[1] = session key prefix, ARGV[2] = role.
+var setRoleScript = redis.NewScript(`
+local ids = redis.call('SMEMBERS', KEYS[1])
+for _, id in ipairs(ids) do
+  local key = ARGV[1] .. id
+  local raw = redis.call('GET', key)
+  if not raw then
+    redis.call('SREM', KEYS[1], id)
+  else
+    local sess = cjson.decode(raw)
+    sess['role'] = ARGV[2]
+    redis.call('SET', key, cjson.encode(sess), 'KEEPTTL')
+  end
+end
+return #ids
+`)
 
 func randomID() (string, error) {
 	b := make([]byte, 32)
@@ -50,13 +83,18 @@ func (s *Store) Create(ctx context.Context, userID, role, ip, ua string) (Sessio
 		return Session{}, err
 	}
 	sess := Session{ID: id, UserID: userID, Role: role, IP: ip, UA: ua, CreatedAt: s.Now().UTC()}
-	b, _ := json.Marshal(sess)
+	b, err := json.Marshal(sess)
+	if err != nil {
+		return Session{}, err
+	}
 	pipe := s.rdb.TxPipeline()
 	pipe.Set(ctx, sessKey(id), b, s.ttl)
 	pipe.SAdd(ctx, userKey(userID), id)
 	pipe.Expire(ctx, userKey(userID), s.maxAge)
-	_, err = pipe.Exec(ctx)
-	return sess, err
+	if _, err := pipe.Exec(ctx); err != nil {
+		return Session{}, err
+	}
+	return sess, nil
 }
 
 func (s *Store) Get(ctx context.Context, sid string) (Session, error) {
@@ -76,15 +114,22 @@ func (s *Store) Get(ctx context.Context, sid string) (Session, error) {
 	}
 	age := s.Now().Sub(sess.CreatedAt)
 	if age >= s.maxAge {
-		_ = s.Delete(ctx, sid)
+		if err := s.Delete(ctx, sid); err != nil {
+			return Session{}, err
+		}
 		return Session{}, ErrSessionNotFound
 	}
 	ttl := s.ttl
 	if rest := s.maxAge - age; rest < ttl {
 		ttl = rest
 	}
-	if err := s.rdb.Expire(ctx, sessKey(sid), ttl).Err(); err != nil {
+	ok, err := s.rdb.Expire(ctx, sessKey(sid), ttl).Result()
+	if err != nil {
 		return Session{}, err
+	}
+	if !ok {
+		// Key expired or was deleted between GET and EXPIRE.
+		return Session{}, ErrSessionNotFound
 	}
 	return sess, nil
 }
@@ -98,41 +143,16 @@ func (s *Store) Delete(ctx context.Context, sid string) error {
 		return err
 	}
 	var sess Session
-	if json.Unmarshal(b, &sess) == nil {
-		s.rdb.SRem(ctx, userKey(sess.UserID), sid)
+	if err := json.Unmarshal(b, &sess); err != nil {
+		return err
 	}
-	return nil
+	return s.rdb.SRem(ctx, userKey(sess.UserID), sid).Err()
 }
 
 func (s *Store) DeleteAllForUser(ctx context.Context, userID string) error {
-	ids, err := s.rdb.SMembers(ctx, userKey(userID)).Result()
-	if err != nil {
-		return err
-	}
-	keys := []string{userKey(userID)}
-	for _, id := range ids {
-		keys = append(keys, sessKey(id))
-	}
-	return s.rdb.Del(ctx, keys...).Err()
+	return deleteAllScript.Run(ctx, s.rdb, []string{userKey(userID)}, sessionKeyPrefix).Err()
 }
 
 func (s *Store) SetRoleForUser(ctx context.Context, userID, role string) error {
-	ids, err := s.rdb.SMembers(ctx, userKey(userID)).Result()
-	if err != nil {
-		return err
-	}
-	for _, id := range ids {
-		b, err := s.rdb.Get(ctx, sessKey(id)).Bytes()
-		if err != nil {
-			continue
-		}
-		var sess Session
-		if json.Unmarshal(b, &sess) != nil {
-			continue
-		}
-		sess.Role = role
-		nb, _ := json.Marshal(sess)
-		s.rdb.Set(ctx, sessKey(id), nb, redis.KeepTTL)
-	}
-	return nil
+	return setRoleScript.Run(ctx, s.rdb, []string{userKey(userID)}, sessionKeyPrefix, role).Err()
 }
