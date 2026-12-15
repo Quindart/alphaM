@@ -4,6 +4,7 @@ pingAnalysis:
     tags: [system]
     responses:
       '200': { description: Pong from analysis, content: { application/json: { schema: { $ref: ../schemas/user.yml#/PingResult } } } }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
       '403': { $ref: ../schemas/common.yml#/ProblemResponse }
       '502': { $ref: ../schemas/common.yml#/ProblemResponse }
 demoStream:

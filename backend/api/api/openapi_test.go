@@ -27,4 +27,28 @@ func TestBundledSpecIsValid(t *testing.T) {
 			t.Errorf("missing operationId %s", id)
 		}
 	}
+
+	public := map[string]bool{"authGoogleLogin": true, "authGoogleCallback": true}
+	if doc.Security == nil || len(doc.Security) != 1 {
+		t.Fatalf("doc-level security must be exactly cookieAuth, got %v", doc.Security)
+	}
+	if _, ok := doc.Security[0]["cookieAuth"]; !ok {
+		t.Errorf("doc-level security must require cookieAuth, got %v", doc.Security)
+	}
+	for path, p := range doc.Paths.Map() {
+		for method, op := range p.Operations() {
+			if public[op.OperationID] {
+				if op.Security == nil || len(*op.Security) != 0 {
+					t.Errorf("%s %s (%s) must have explicitly empty security", method, path, op.OperationID)
+				}
+				continue
+			}
+			if op.Security != nil {
+				t.Errorf("%s %s (%s) must not override security", method, path, op.OperationID)
+			}
+			if op.Responses.Value("401") == nil {
+				t.Errorf("%s %s (%s) must declare a 401 response", method, path, op.OperationID)
+			}
+		}
+	}
 }

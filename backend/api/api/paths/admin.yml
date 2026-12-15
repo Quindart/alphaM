@@ -21,6 +21,7 @@ user:
     responses:
       '200': { description: Updated, content: { application/json: { schema: { $ref: ../schemas/user.yml#/User } } } }
       '400': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
       '403': { $ref: ../schemas/common.yml#/ProblemResponse }
       '404': { $ref: ../schemas/common.yml#/ProblemResponse }
 auditLogs:
@@ -32,4 +33,5 @@ auditLogs:
       - $ref: ../schemas/common.yml#/Limit
     responses:
       '200': { description: Audit logs, content: { application/json: { schema: { $ref: ../schemas/user.yml#/AuditLogPage } } } }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
       '403': { $ref: ../schemas/common.yml#/ProblemResponse }

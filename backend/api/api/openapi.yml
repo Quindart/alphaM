@@ -135,6 +135,8 @@ paths:
                 $ref: '#/components/schemas/User'
         '400':
           $ref: '#/components/responses/ProblemResponse'
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
         '403':
           $ref: '#/components/responses/ProblemResponse'
         '404':
@@ -154,6 +156,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuditLogPage'
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
         '403':
           $ref: '#/components/responses/ProblemResponse'
   /system/ping-analysis:
@@ -168,6 +172,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PingResult'
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
         '403':
           $ref: '#/components/responses/ProblemResponse'
         '502':

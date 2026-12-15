@@ -10,6 +10,6 @@ gen: ; $(SQLC) generate && $(MAKE) gen-openapi
 migrate: ; $(MIGRATE) -path migrations -database "$(MIGRATE_URL)&x-migrations-table=core.schema_migrations" up
 seed: ; go run ./seeds
 gen-openapi:
-	npx --yes @redocly/cli@1 bundle api/root.yml -o api/openapi.yml
-	npx --yes @redocly/cli@1 lint api/openapi.yml
+	npx --yes @redocly/cli@1.34.25 bundle api/root.yml -o api/openapi.yml
+	npx --yes @redocly/cli@1.34.25 lint api/openapi.yml
 	go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.4.1 -config oapi-codegen.yaml api/openapi.yml

@@ -523,9 +523,18 @@ func (response AdminListAuditLogs200JSONResponse) VisitAdminListAuditLogsRespons
 	return json.NewEncoder(w).Encode(response)
 }
 
-type AdminListAuditLogs403ApplicationProblemPlusJSONResponse struct {
+type AdminListAuditLogs401ApplicationProblemPlusJSONResponse struct {
 	ProblemResponseApplicationProblemPlusJSONResponse
 }
+
+func (response AdminListAuditLogs401ApplicationProblemPlusJSONResponse) VisitAdminListAuditLogsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListAuditLogs403ApplicationProblemPlusJSONResponse Problem
 
 func (response AdminListAuditLogs403ApplicationProblemPlusJSONResponse) VisitAdminListAuditLogsResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -596,6 +605,15 @@ type AdminUpdateUser400ApplicationProblemPlusJSONResponse struct {
 func (response AdminUpdateUser400ApplicationProblemPlusJSONResponse) VisitAdminUpdateUserResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminUpdateUser401ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminUpdateUser401ApplicationProblemPlusJSONResponse) VisitAdminUpdateUserResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
 
 	return json.NewEncoder(w).Encode(response)
 }
@@ -808,9 +826,18 @@ func (response SystemPingAnalysis200JSONResponse) VisitSystemPingAnalysisRespons
 	return json.NewEncoder(w).Encode(response)
 }
 
-type SystemPingAnalysis403ApplicationProblemPlusJSONResponse struct {
+type SystemPingAnalysis401ApplicationProblemPlusJSONResponse struct {
 	ProblemResponseApplicationProblemPlusJSONResponse
 }
+
+func (response SystemPingAnalysis401ApplicationProblemPlusJSONResponse) VisitSystemPingAnalysisResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type SystemPingAnalysis403ApplicationProblemPlusJSONResponse Problem
 
 func (response SystemPingAnalysis403ApplicationProblemPlusJSONResponse) VisitSystemPingAnalysisResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -1147,28 +1174,28 @@ func (sh *strictHandler) SystemPingAnalysis(ctx *gin.Context) {
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"H4sIAAAAAAAC/9RYX2/bNhD/KgK3hw1TIqVJ9+A3LyuKYi5gJOhTYBiMeJHZ8I9KnowYhb77QFK2LIuO",
-	"ndTpsDebPB5/97u/1HdSaFlpBQotGX0nFTVUAoLx/65rY7Vxv7giI/KtBrMiKVFUAhmRIuymxBYLkNSJ",
-	"4apyOxYNVyVpmpRMuOS4T4Pwm9sKGDzQWiAZvc9TIukTl7Uko4vc/eOq/Zeu7+EKoQRDGneTAVtpZcEj",
-	"nxp9L0DetGtuqdAKQXkstKoELyhyrbIqSP7x1Wrl9josvxp4ICPyS9ZRlIVdm7X6w80MbGF45dSREflg",
-	"jDbe9lbY6RozydWXilGELxbMDXyrwXosldEVGOQBt9HCgwXlLL0j1J0jKaktGDJLdwlOiUWKte0dKZAv",
-	"gaSEcUvvBbDIuWazou+/QoFO07hmHCe6HIJyGgM5g+tpgdrMOXObD9pIimRE6pozEsFaGKAIbE6xJ+5I",
-	"OUMuIXZmRzVX+OcVGQZASngVBSgBKaPoHUoZ484SKqZb9qGpIUIHUlMCHmeaj75vNTfAnAe8SEvaFgKP",
-	"scfC7Bk3TGkJQ1dwBNn/8VyUblza+ZsaQ1fuv4InnBebBD9gkb8tBnfKVXkD1ufsLlgJ1rZWDOMWzBLM",
-	"3Lv96GBwh3gBh/Gub+6O9G+MWtKm9MCMQrO4DQyQchHdMiHB2/B5JmuHgYwcRfy+sHDIdr+7VrO5Kg1m",
-	"9JDFWHDVKVIBlhSpmdcmbu1rEhtky91GPKwcrgH7yougFudCl1y9CEjoRTEf/rRaPCgeayo8tnSb/hbW",
-	"tl878nc52OfgU9QWHyhvVVd8rhe14bi6dfetE1E/chjXuNgMFGGpmyioqBZUzu12hNCK/wOr0Kq5etAe",
-	"VkgyMnbyn5Px9BNJyRKMDT08P784z501ugJFK05G5PI8P78kKakoLjyazMdDRl2NPRO69Isl+MhztPrx",
-	"4hNzlzjBCbe4rsfW6+kmrbs41Z1I1k5iTXpQMgxczWxnIHqX588MQS8bfnotKjIB+f3EU9Kk5Cq/3Kdw",
-	"gzDbndf8hEIdp+u8m7mllnOXgUfQ/cWL/a+p3mRrhOZgnmf44hUMv51nsu+cNeE1gcVij4O6YXjoIZ/a",
-	"LtG6xPYJ3ZWOMLR1HB4a0GabxveXZqvTZUJ8rG/6dc6Bbd44SKIB4oGx4Or8J4aIO3d1wtCqcZGVWpcC",
-	"soIKcU+Lx/3ZX+Pio5e9XovG42v3NduNR/EQG3SyuB7Xl1+maLd+XObvwlN425c3wLiBAhPUCa3cO2IB",
-	"lLVlcKJD3PRDZth6bwHPrkPHfFayeXXEbDVuMrqbbfnTde2hO/2ocoQvJ17uKEealqk5anJS2gOS1zDf",
-	"HM+L0KWuw1tK2z2UTILMoKJcDfFPdFkCS5z4qxtFcwjtGRXiGMRjIY4CPRYisWDdLGYTA0v9uC5ip4Nf",
-	"LChmDKTOLBqgcm8MXi8o/g1S3waxo0KwMlpW/Q9bkj5NQJVudH2X5+nBaBz2B4QnzGAJCs86yM/E3G43",
-	"uL39kISDyW9ejR0lqB9BpQnTCn4/CcOO1pbh8KqKcvoR8DOQ/6AjXtfGgMKkbh8vP2yvhNZau7IIMqu4",
-	"Ks+oomJl+f4J9dYLT7kqx2vRNyRj6xNNhJKpVmXyYLRMNrB/oO+/D0X09YQGHh2p/ZLZf/3dzVzChC86",
-	"IQ39pwmS0YpnywvSzJp/AwAA///35SW22hYAAA==",
+	"H4sIAAAAAAAC/9RYT2/buBP9KgJ/v8MuVomUJt2Db95sURTrAkaCngLDYMSJzIZ/VHJkxCj03RckZcuy",
+	"6Nj1uu3uzSaH5Js3b4ZDfSWFlpVWoNCS0VdSUUMlIBj/77Y2Vhv3iysyIl9qMCuSEkUlkBEpwmxKbLEA",
+	"SZ0Zrio3Y9FwVZKmScmES477dhB+cnsDBk+0FkhGb/OUSPrCZS3J6Cp3/7hq/6Xrc7hCKMGQxp1kwFZa",
+	"WfDIp0Y/CpB37ZgbKrRCUB4LrSrBC4pcq6wKlr99tlq5uQ7L/w08kRH5X9ZRlIVZm7X7h5MZ2MLwym1H",
+	"RuSdMdp431tjt9eYSa4+VYwifLJg7uBLDdZjqYyuwCAPuI0WHiwo5+kDoW4dSUltwZBZuktwSixSrG1v",
+	"SYF8CSQljFv6KIBF1jWbEf34GQp0O41rxnGiyyEot2MgZ3A8LVCbOWdu8kkbSZGMSF1zRiJYCwMUgc0p",
+	"9swdKRfIJcTW7GzNFf5+Q4YCSAmvogAlIGUUfUApY9x5QsV0yz80NUToQGpKwONc8+r7UnMDzEXAm7Sk",
+	"bSHwGHsszF4Jw5SWMAwFR5D9H6+pdBPSLt7UGLpy/xW84LzYJPgBj/xpMbhTrso7sD5nd8FKsLb1Yqhb",
+	"MEswcx/2o8XgFvECDuNdn9wt6Z8Y9aRN6YEbhWZxHxgg5SI6ZUKCt/J5JWuHQkaOIn5eGDjku59db7M5",
+	"Kg1u9JDFWHDVKVIBlhSpmdcm7u0piQ2y5W5jHkYO14B95UVQi3OhS66+CUi4i2Ix/GG1eFA81lR4bOk2",
+	"/S2s7bh25O9ysC/A56gtXijfq674XC9qw3F1785bJ6J+5jCucbFpKMJQ11FQUS2onNtthdCK/wWrcFVz",
+	"9aQ9rJBkZOzsPybj6QeSkiUYG+7w/PLqMnfe6AoUrTgZkevL/PKapKSiuPBoMq+HjLoaeyF06QdL8Mpz",
+	"tPr24gNzhzjDCbe4rsfW79N1Wg9xqjuTrO3EmvSgZWi4mtlOQ/Qmz19pgr6t+eldUZEOyM8nnpImJTf5",
+	"1b4NNwiz3X7Nr7s+YZ2/uV0s1vk6c0NtrFzmHhGmT97sPx2iTZZHwhPc+xdGJvvKWRNeIVgs9gSoa6KH",
+	"EfIlwSVoVxB8IehKTmj2Og4PNXazzYX5h2ar82VQ/DnQ9OujA9t8Z5FEBeKBsRDq/ESJ/EhpuXU3Z5Rk",
+	"jYus1LoUkBVUiEdaPO+vGjUu3nvb27VpXJe7r+euHYtLc3BzxvdxfcC3bbRbd67zN+Hpva2BO2DcQIEJ",
+	"6oRW7t2yAMra8jnRQW99qQ2v+nvAi9twQ79q2ZystK1GgYweZlvxdF3CMJy+NToilhNvd1QgTcvUHDU5",
+	"K+0BySnMN8fzInSp6/B203YPJZNgM6hEN0P8E12WwBJnfnIVaA6hvaBCHIN4LMRRoMdCJBas6/1sYmCp",
+	"n9fF73zwiwXFjIHUmUUDVO7V4O2C4p8g9X0wO0qCldGy6n9Ik/RlAqp0rfKbPE8PqnF4ryC8YAZLUHjR",
+	"QX5Fc7u3yP39uyQsTH7x29hRgvoZVJowreDXszDsaG0ZDq+4KKfvAT8C+Qk36W1tDChM6vax9I/9ldB6",
+	"a1cWQWYVV+UFVVSsLN/f2d574ylX5Xht+h3J2PokFKFkqlWZPBktkw3sn9AvvA3F9/RABP5dMPqltv9K",
+	"fZi5RAtfnkL6+k8oJKMVz5ZXpJk1fwcAAP//0e11GoIXAAA=",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file
