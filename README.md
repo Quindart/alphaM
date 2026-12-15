@@ -4,9 +4,9 @@
 
 # AlphaM
 
-**Nền tảng phân tích chứng khoán Việt Nam theo hướng lướt sóng**
+**A swing-trading analysis platform for the Vietnamese stock market**
 
-Dữ liệu thị trường · Quant engine · Trợ lý AI (LangChain + RAG) · Workspace giao dịch
+Market data · Quant engine · AI assistant (LangChain + RAG) · Trading workspace
 
 ![Status](https://img.shields.io/badge/status-design%20phase-orange)
 ![Go](https://img.shields.io/badge/Go-1.23-00ADD8?logo=go&logoColor=white)
@@ -20,84 +20,84 @@ Dữ liệu thị trường · Quant engine · Trợ lý AI (LangChain + RAG) ·
 ---
 
 > [!IMPORTANT]
-> **Dự án đang ở giai đoạn thiết kế.** Repo hiện mới có tài liệu đặc tả, chưa có mã nguồn.
-> Các lệnh, thư mục và service mô tả bên dưới là **kế hoạch đã chốt** trong
-> [spec Nền tảng](docs/superpowers/specs/2026-12-15-alpham-01-foundation-design.md), chưa chạy được.
+> **This project is in the design phase.** The repository currently contains design specs only, no source code.
+> The commands, folders and services described below are the **agreed plan** from the
+> [Foundation spec](docs/superpowers/specs/2026-12-15-alpham-01-foundation-design.md) and do not run yet.
 
-## Mục lục
+## Table of contents
 
-- [Giới thiệu](#giới-thiệu)
-- [Lộ trình](#lộ-trình)
-- [Kiến trúc](#kiến-trúc)
-- [Công nghệ](#công-nghệ)
-- [Cấu trúc repo](#cấu-trúc-repo)
-- [Bắt đầu](#bắt-đầu)
-- [Lệnh Make](#lệnh-make)
-- [Hợp đồng API và sinh code](#hợp-đồng-api-và-sinh-code)
-- [Xác thực và phân quyền](#xác-thực-và-phân-quyền)
-- [Triển khai và CI/CD](#triển-khai-và-cicd)
-- [Kiểm thử](#kiểm-thử)
-- [Đóng góp](#đóng-góp)
-- [Tài liệu](#tài-liệu)
+- [Overview](#overview)
+- [Roadmap](#roadmap)
+- [Architecture](#architecture)
+- [Tech stack](#tech-stack)
+- [Repository layout](#repository-layout)
+- [Getting started](#getting-started)
+- [Make targets](#make-targets)
+- [API contracts and code generation](#api-contracts-and-code-generation)
+- [Authentication and authorization](#authentication-and-authorization)
+- [Deployment and CI/CD](#deployment-and-cicd)
+- [Testing](#testing)
+- [Contributing](#contributing)
+- [Documentation](#documentation)
 
-## Giới thiệu
+## Overview
 
-AlphaM giúp nhà đầu tư lướt sóng trên thị trường chứng khoán Việt Nam (HOSE, HNX, UPCoM)
-theo dõi bảng giá, chạy phân tích định lượng và hỏi đáp với trợ lý AI trong cùng một workspace.
+AlphaM helps swing traders on the Vietnamese stock market (HOSE, HNX, UPCoM) follow the price board,
+run quantitative analysis and talk to an AI assistant, all in one workspace.
 
-## Lộ trình
+## Roadmap
 
-Dự án chia thành 6 dự án con. Toàn bộ 6 bản thiết kế được hoàn tất trước khi bắt đầu viết code.
+The project is split into six sub-projects. All six designs are finished before any code is written.
 
-| # | Dự án con | Nội dung chính | Phụ thuộc | Trạng thái |
+| # | Sub-project | Scope | Depends on | Status |
 |---|---|---|---|---|
-| 1 | **Nền tảng** | Khung repo, auth, phân quyền, hợp đồng API, gRPC, hạ tầng, CI/CD | — | ✅ [Spec](docs/superpowers/specs/2026-12-15-alpham-01-foundation-design.md) |
-| 2 | **Design system** | Màu, typography, component, Storybook | 1 | 🟡 Đang thiết kế |
-| 3 | **Dữ liệu thị trường** | Bảng giá, OHLCV, realtime | 1, 2 | ⚪ Chưa bắt đầu |
-| 4 | **Quant engine** | Chỉ báo, chiến lược, backtest | 3 | ⚪ Chưa bắt đầu |
-| 5 | **AI service** | Chatbot LangChain + RAG | 1, 3, 4 | ⚪ Chưa bắt đầu |
-| 6 | **Workspace** | Không gian làm việc tích hợp | 1–5 | ⚪ Chưa bắt đầu |
+| 1 | **Foundation** | Repo skeleton, auth, roles, API contracts, gRPC, infrastructure, CI/CD | — | ✅ [Spec](docs/superpowers/specs/2026-12-15-alpham-01-foundation-design.md) |
+| 2 | **Design system** | Color, typography, components, Storybook | 1 | 🟡 In design |
+| 3 | **Market data** | Price board, OHLCV, realtime | 1, 2 | ⚪ Not started |
+| 4 | **Quant engine** | Indicators, strategies, backtesting | 3 | ⚪ Not started |
+| 5 | **AI service** | LangChain + RAG chatbot | 1, 3, 4 | ⚪ Not started |
+| 6 | **Workspace** | Integrated trading workspace | 1–5 | ⚪ Not started |
 
-## Kiến trúc
+## Architecture
 
 ```mermaid
 flowchart LR
-    U[Trình duyệt] -->|HTTPS| CF[Cloudflare]
+    U[Browser] -->|HTTPS| CF[Cloudflare]
     CF --> NG[NGINX]
     NG -->|/| LD[Landing<br/>Astro]
     NG -->|/app/*| SPA[App<br/>Vite + React]
     NG -->|/api/*| API[backend/api<br/>Go + Gin]
     API <-->|gRPC| AN[backend/analysis<br/>Python + Flask]
     API --> PG[(Postgres 16<br/>pgvector)]
-    API --> RD[(Redis 7<br/>session)]
+    API --> RD[(Redis 7<br/>sessions)]
     AN --> PG
 ```
 
-- **Frontend → Go:** HTTP REST theo OpenAPI 3.x, chat stream qua SSE.
-- **Go ↔ Python:** gRPC hai chiều trong mạng nội bộ (`AnalysisService` tại `analysis:50051`, `MarketDataService` tại `api:50052`).
-- **Database:** một Postgres, tách schema `core` (Go) và `analysis` (Python), mỗi service một DB user riêng.
+- **Frontend → Go:** REST over HTTP, defined by OpenAPI 3.x; chat streams over SSE.
+- **Go ↔ Python:** bidirectional gRPC on the internal network (`AnalysisService` at `analysis:50051`, `MarketDataService` at `api:50052`).
+- **Database:** one Postgres instance with separate `core` (Go) and `analysis` (Python) schemas, each service using its own DB user.
 
-## Công nghệ
+## Tech stack
 
-| Tầng | Công nghệ |
+| Layer | Technology |
 |---|---|
 | Frontend app | Vite, React, TypeScript, TanStack Router, TanStack Query v5, zustand, zod, react-hook-form, Tailwind CSS, shadcn/ui, framer-motion, lucide-react |
-| Landing | Astro |
+| Landing page | Astro |
 | Backend API | Go 1.23, Gin, oapi-codegen, sqlc, golang-migrate |
 | Analysis | Python 3.12, Flask, SQLAlchemy, Alembic, pydantic, LangChain |
-| Giao tiếp | gRPC + buf, OpenAPI 3.x + redocly, SSE |
-| Dữ liệu | Postgres 16 + pgvector, Redis 7 |
-| Hạ tầng | Docker Compose, NGINX, Cloudflare, Jenkins, ghcr.io |
+| Communication | gRPC + buf, OpenAPI 3.x + Redocly, SSE |
+| Data | Postgres 16 + pgvector, Redis 7 |
+| Infrastructure | Docker Compose, NGINX, Cloudflare, Jenkins, ghcr.io |
 
-## Cấu trúc repo
+## Repository layout
 
 ```text
 alphaM/
-├── Makefile                    # điều phối toàn repo
-├── proto/alpham/v1/            # hợp đồng gRPC (Go ↔ Python)
+├── Makefile                    # repo-wide orchestration
+├── proto/alpham/v1/            # gRPC contracts (Go ↔ Python)
 ├── docs/
-│   ├── superpowers/specs/      # đặc tả thiết kế
-│   └── grpc/                   # tài liệu gRPC sinh tự động
+│   ├── superpowers/specs/      # design specs
+│   └── grpc/                   # generated gRPC docs
 ├── deploy/
 │   ├── compose/                # docker-compose.{dev,staging,prod}.yml
 │   ├── nginx/
@@ -110,57 +110,57 @@ alphaM/
     └── analysis/               # Python + Flask (MVC)
 ```
 
-## Bắt đầu
+## Getting started
 
-> Phần này áp dụng khi dự án con #1 được triển khai xong.
+> These steps apply once sub-project #1 is implemented.
 
-### Yêu cầu
+### Prerequisites
 
-- Docker và Docker Compose
+- Docker and Docker Compose
 - Go 1.23, Python 3.12, Node 22 + pnpm
 - `make`
-- Google OAuth Client (redirect URI dev: `http://localhost/api/v1/auth/google/callback`)
+- A Google OAuth client (dev redirect URI: `http://localhost/api/v1/auth/google/callback`)
 
-### Chạy local
+### Run locally
 
 ```bash
-git clone <repo-url> alphaM && cd alphaM
-cp .env.example .env        # điền GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, ADMIN_EMAILS, ...
+git clone https://github.com/Quindart/alphaM.git && cd alphaM
+cp .env.example .env        # fill in GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, ADMIN_EMAILS, ...
 make dev                    # postgres, redis, api (air), analysis, Vite dev server
-make migrate                # core → analysis
-make seed                   # admin, user mẫu, ~50 mã giả lập, OHLCV giả 1 năm
+make migrate                # core, then analysis
+make seed                   # admin, sample users, ~50 mock tickers, 1 year of mock OHLCV
 ```
 
-### Biến môi trường
+### Environment variables
 
-| Biến | Mô tả |
+| Variable | Description |
 |---|---|
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL` | Google OAuth2 |
-| `ADMIN_EMAILS` | Danh sách email (phân tách bằng dấu phẩy) tự nhận quyền admin |
-| `SESSION_SECRET` | Khóa ký session |
-| `DATABASE_URL_API`, `DATABASE_URL_ANALYSIS` | Kết nối Postgres cho từng service |
-| `REDIS_URL` | Kết nối Redis |
-| `ALLOWED_ORIGINS` | Allowlist `Origin` cho request ghi |
-| `LLM_API_KEY` | Khóa LLM (dự án con #5) |
+| `ADMIN_EMAILS` | Comma-separated emails that are granted the admin role on login |
+| `SESSION_SECRET` | Session signing key |
+| `DATABASE_URL_API`, `DATABASE_URL_ANALYSIS` | Postgres connection for each service |
+| `REDIS_URL` | Redis connection |
+| `ALLOWED_ORIGINS` | `Origin` allowlist for write requests |
+| `LLM_API_KEY` | LLM key (sub-project #5) |
 
 > [!CAUTION]
-> Không commit `.env`. Secret chỉ nằm trong `.env` local và Jenkins Credentials.
+> Never commit `.env`. Secrets live only in your local `.env` and in Jenkins Credentials.
 
-## Lệnh Make
+## Make targets
 
-| Lệnh | Mô tả |
+| Target | Description |
 |---|---|
-| `make dev` | Dựng toàn bộ stack local |
-| `make gen` | Sinh code từ OpenAPI, proto và SQL |
-| `make migrate` | Chạy migration `core` rồi `analysis` |
-| `make seed` | Nạp dữ liệu mẫu (dev/staging, idempotent) |
-| `make db-reset` | Xóa và tạo lại DB (chỉ dev) |
+| `make dev` | Start the full local stack |
+| `make gen` | Generate code from OpenAPI, proto and SQL |
+| `make migrate` | Run `core` migrations, then `analysis` |
+| `make seed` | Load sample data (dev/staging, idempotent) |
+| `make db-reset` | Drop and recreate the database (dev only) |
 
-## Hợp đồng API và sinh code
+## API contracts and code generation
 
-Code sinh ra được commit; CI chạy `make gen && git diff --exit-code` để chặn lệch spec.
+Generated code is committed; CI runs `make gen && git diff --exit-code` to catch drift from the specs.
 
-| Nguồn | Công cụ | Đích |
+| Source | Tool | Output |
 |---|---|---|
 | `backend/api/api/{paths,schemas}/` | redocly bundle | `backend/api/api/openapi.yml` |
 | `openapi.yml` | oapi-codegen | `backend/api/internal/handler/gen/` |
@@ -168,45 +168,45 @@ Code sinh ra được commit; CI chạy `make gen && git diff --exit-code` để
 | `proto/` | buf generate | Go, Python, `docs/grpc/` |
 | `backend/api/internal/repository/queries/*.sql` | sqlc | `backend/api/internal/repository/db/` |
 
-Quy ước: prefix `/api/v1`, `operationId` camelCase, lỗi theo RFC 7807 (`application/problem+json`),
-phân trang cursor (`?cursor=&limit=` → `{items, next_cursor}`).
+Conventions: `/api/v1` prefix, camelCase `operationId`, errors as RFC 7807 (`application/problem+json`),
+cursor pagination (`?cursor=&limit=` → `{items, next_cursor}`).
 
-## Xác thực và phân quyền
+## Authentication and authorization
 
-- Google OAuth2 Authorization Code + PKCE.
-- Session lưu server-side trong Redis, cookie `alpham_sid` (`HttpOnly; Secure; SameSite=Lax`).
-- TTL 30 ngày trượt, tối đa tuyệt đối 90 ngày. Không lưu token Google.
-- Hai vai trò: `user` và `admin`. Admin quản lý user, đổi role, khóa user, xem audit log.
-- CSRF: `SameSite=Lax` kết hợp kiểm tra `Origin` cho POST/PUT/PATCH/DELETE.
+- Google OAuth2 Authorization Code flow with PKCE.
+- Server-side sessions in Redis; `alpham_sid` cookie (`HttpOnly; Secure; SameSite=Lax`).
+- 30-day sliding TTL with a 90-day absolute maximum. Google tokens are never stored.
+- Two roles: `user` and `admin`. Admins list users, change roles, disable users and view the audit log.
+- CSRF: `SameSite=Lax` plus an `Origin` check on POST/PUT/PATCH/DELETE.
 
-## Triển khai và CI/CD
+## Deployment and CI/CD
 
-Ba môi trường: **dev** (local), **staging** và **prod** (cùng một VPS, compose project riêng).
+Three environments: **dev** (local), **staging** and **prod** (same VPS, separate Compose projects).
 
-| Sự kiện | Pipeline Jenkins |
+| Trigger | Jenkins pipeline |
 |---|---|
-| PR / mọi nhánh | Kiểm tra contract → lint + test Go/Python/FE song song → build image → quét `trivy` |
-| Merge `main` | Push `ghcr.io/…:<sha>` → deploy staging → Playwright smoke |
-| Tag `v*` | Retag image đã qua staging → duyệt thủ công → backup DB → deploy prod → rollback nếu health check lỗi |
+| PR / any branch | Contract checks → Go/Python/FE lint and tests in parallel → build images → `trivy` scan |
+| Merge to `main` | Push `ghcr.io/…:<sha>` → deploy to staging → Playwright smoke tests |
+| Tag `v*` | Retag the staging-verified image → manual approval → DB backup → deploy to prod → roll back on failed health check |
 
-Hạ tầng: Cloudflare (DNS proxied, SSL Full strict) → NGINX → container. Backup prod bằng `pg_dump` hằng ngày, giữ 14 bản trên Cloudflare R2.
+Infrastructure: Cloudflare (proxied DNS, SSL Full strict) → NGINX → containers. Production is backed up daily with `pg_dump`, keeping 14 copies on Cloudflare R2.
 
-## Kiểm thử
+## Testing
 
-| Tầng | Go | Python | Frontend |
+| Level | Go | Python | Frontend |
 |---|---|---|---|
-| Unit | service với mock repository | services, controllers | store, hook, component |
-| Integration | Postgres, Redis thật (testcontainers) | Alembic + pgvector | — |
-| Contract | gRPC Go ↔ Python | | MSW theo schema orval |
-| E2E | | | Playwright smoke trên staging |
+| Unit | Services with mocked repositories | Services, controllers | Stores, hooks, components |
+| Integration | Real Postgres and Redis (testcontainers) | Alembic + pgvector | — |
+| Contract | gRPC Go ↔ Python | | MSW mocks from orval schemas |
+| E2E | | | Playwright smoke tests on staging |
 
-## Đóng góp
+## Contributing
 
-1. Tạo nhánh từ `main`.
-2. Thay đổi hợp đồng (`proto/`, OpenAPI) trước, chạy `make gen`, rồi mới viết code.
-3. Dùng [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, …).
-4. Mở pull request; CI phải xanh trước khi merge.
+1. Branch off `main`.
+2. Change the contracts first (`proto/`, OpenAPI), run `make gen`, then write the code.
+3. Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, …).
+4. Open a pull request; CI must pass before merging.
 
-## Tài liệu
+## Documentation
 
-- [#1 Nền tảng — Design Spec](docs/superpowers/specs/2026-12-15-alpham-01-foundation-design.md)
+- [#1 Foundation — Design Spec](docs/superpowers/specs/2026-12-15-alpham-01-foundation-design.md) (Vietnamese)
