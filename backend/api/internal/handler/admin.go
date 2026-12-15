@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
+	"github.com/alpham/api/internal/repository"
 	"net/http"
 	"strconv"
 
@@ -31,8 +33,11 @@ func strOf(p *string) string {
 func (s *Server) AdminListUsers(ctx context.Context, req gen.AdminListUsersRequestObject) (gen.AdminListUsersResponseObject, error) {
 	c := ctx.(*gin.Context)
 	page, err := s.Repo.ListUsersPage(c, strOf(req.Params.Cursor), limitOf(req.Params.Limit))
+	if errors.Is(err, repository.ErrBadCursor) {
+		return newProblem(reqID(c), http.StatusBadRequest, "bad_cursor", "invalid cursor"), nil
+	}
 	if err != nil {
-		return newProblem(reqID(c), http.StatusBadRequest, "bad_cursor", err.Error()), nil
+		return s.internal(c, "query_failed", err), nil
 	}
 	out := gen.UserPage{Items: make([]gen.User, 0, len(page.Items))}
 	for _, u := range page.Items {
@@ -68,15 +73,15 @@ func (s *Server) AdminUpdateUser(ctx context.Context, req gen.AdminUpdateUserReq
 	}
 	updated, err := s.Repo.Q.UpdateUserRoleStatus(c, db.UpdateUserRoleStatusParams{ID: id, Role: role, Status: status})
 	if err != nil {
-		return newProblem(reqID(c), http.StatusInternalServerError, "update_failed", err.Error()), nil
+		return s.internal(c, "update_failed", err), nil
 	}
 	if status == db.UserStatusDisabled {
 		if err := s.Sessions.DeleteAllForUser(c, target); err != nil {
-			s.Log.Error("revoke sessions", "user", target, "err", err)
+			return s.internal(c, "revoke_failed", err), nil
 		}
 	} else if role != u.Role {
 		if err := s.Sessions.SetRoleForUser(c, target, string(role)); err != nil {
-			s.Log.Error("set session role", "user", target, "err", err)
+			return s.internal(c, "revoke_failed", err), nil
 		}
 	}
 	s.audit(c, actor.UserID, "user.update", target,
@@ -98,7 +103,7 @@ func (s *Server) AdminListAuditLogs(ctx context.Context, req gen.AdminListAuditL
 	lim := limitOf(req.Params.Limit)
 	rows, err := s.Repo.Q.ListAudit(c, db.ListAuditParams{BeforeID: before, Lim: lim + 1})
 	if err != nil {
-		return newProblem(reqID(c), http.StatusInternalServerError, "query_failed", err.Error()), nil
+		return s.internal(c, "query_failed", err), nil
 	}
 	out := gen.AuditLogPage{Items: []gen.AuditLog{}}
 	for i, r := range rows {

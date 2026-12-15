@@ -44,21 +44,47 @@ func guard(c *gin.Context) {
 
 func NewRouter(s *Server) *gin.Engine {
 	r := gin.New()
-	r.Use(middleware.RequestID(), middleware.Recover(s.Log), middleware.Logger(s.Log),
+	r.Use(middleware.RequestID(), middleware.Recover(s.Log), middleware.Logger(s.Log), s.handlerErrors(),
 		middleware.OriginCheck(s.Cfg.AllowedOrigins), middleware.SessionLoader(s.Sessions, middleware.CookieName))
 	r.GET("/healthz", func(c *gin.Context) { c.String(http.StatusOK, "ok") })
 	r.GET("/readyz", func(c *gin.Context) {
 		if err := s.Repo.Pool.Ping(c); err != nil {
-			httpx.WriteProblem(c, http.StatusServiceUnavailable, "db_unavailable", err.Error())
+			s.Log.Error("readyz: db ping failed", "request_id", reqID(c), "err", err)
+			httpx.WriteProblem(c, http.StatusServiceUnavailable, "db_unavailable", "database unavailable")
 			return
 		}
 		c.String(http.StatusOK, "ready")
 	})
 	gen.RegisterHandlersWithOptions(r, gen.NewStrictHandler(s, nil), gen.GinServerOptions{
-		BaseURL:     "/api/v1",
+		BaseURL: "/api/v1",
+		ErrorHandler: func(c *gin.Context, _ error, _ int) {
+			httpx.WriteProblem(c, http.StatusBadRequest, "bad_request", "invalid parameter")
+		},
 		Middlewares: []gen.MiddlewareFunc{gen.MiddlewareFunc(guard)},
 	})
+	r.HandleMethodNotAllowed = true
+	r.NoRoute(func(c *gin.Context) { httpx.WriteProblem(c, http.StatusNotFound, "not_found", "route not found") })
+	r.NoMethod(func(c *gin.Context) {
+		httpx.WriteProblem(c, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
+	})
 	return r
+}
+
+// handlerErrors turns errors the generated strict handlers attach to the
+// context (bad JSON body, handler errors) into problem+json responses.
+func (s *Server) handlerErrors() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Next()
+		if c.Writer.Written() || len(c.Errors) == 0 {
+			return
+		}
+		if c.Writer.Status() == http.StatusBadRequest {
+			httpx.WriteProblem(c, http.StatusBadRequest, "bad_request", "invalid request body")
+			return
+		}
+		s.Log.Error("handler error", "request_id", reqID(c), "err", c.Errors.Last().Err)
+		httpx.WriteProblem(c, http.StatusInternalServerError, "internal", "internal error")
+	}
 }
 
 func reqID(c *gin.Context) string { return c.GetString(httpx.RequestIDKey) }
@@ -72,4 +98,10 @@ func (s *Server) audit(c *gin.Context, actor, action, target string, meta map[st
 	if err := service.Audit(c, s.Repo, actor, action, target, c.ClientIP(), meta); err != nil {
 		s.Log.Error("audit write failed", "action", action, "err", err)
 	}
+}
+
+// internal logs err and returns a 500 problem with a fixed, non-leaking detail.
+func (s *Server) internal(c *gin.Context, code string, err error) problemResp {
+	s.Log.Error("request failed", "request_id", reqID(c), "code", code, "err", err)
+	return newProblem(reqID(c), http.StatusInternalServerError, code, "internal error")
 }

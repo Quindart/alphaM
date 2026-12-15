@@ -16,10 +16,14 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	"github.com/alpham/api/internal/auth"
 	"github.com/alpham/api/internal/config"
+	"github.com/alpham/api/internal/handler/gen"
+	"github.com/alpham/api/internal/httpx"
+	"github.com/alpham/api/internal/middleware"
 	"github.com/alpham/api/internal/repository"
 	"github.com/alpham/api/internal/service"
 	"github.com/alpham/api/internal/testutil"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 	"golang.org/x/oauth2"
 )
@@ -44,8 +48,9 @@ func (fakeV) Verify(_ context.Context, raw string) (auth.Claims, error) {
 }
 
 type env struct {
-	r *gin.Engine
-	s *Server
+	mr *miniredis.Miniredis
+	r  *gin.Engine
+	s  *Server
 }
 
 func newEnv(t *testing.T) env {
@@ -62,7 +67,7 @@ func newEnv(t *testing.T) env {
 		AuthSvc: &service.Auth{Repo: repo, Sessions: store, AdminEmails: cfg.AdminEmails},
 		Log:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
-	return env{r: NewRouter(s), s: s}
+	return env{mr: mr, r: NewRouter(s), s: s}
 }
 
 // login thực hiện đủ luồng OAuth giả và trả cookie session.
@@ -161,5 +166,87 @@ func TestHealth(t *testing.T) {
 	e := newEnv(t)
 	if w := e.call("GET", "/healthz", nil, ""); w.Code != 200 {
 		t.Fatal(w.Code)
+	}
+}
+
+func isProblem(w *httptest.ResponseRecorder) bool {
+	return strings.HasPrefix(w.Header().Get("Content-Type"), "application/problem+json")
+}
+
+func TestErrorPathsAreProblems(t *testing.T) {
+	e := newEnv(t)
+	admin := e.login(t, "a1", "boss@x.com")
+	w := e.call("GET", "/api/v1/admin/users", admin, "")
+	var page struct{ Items []map[string]any }
+	_ = json.Unmarshal(w.Body.Bytes(), &page)
+	id := page.Items[0]["id"].(string)
+	for name, w := range map[string]*httptest.ResponseRecorder{
+		"bad json":  e.call("PATCH", "/api/v1/admin/users/"+id, admin, "{"),
+		"bad limit": e.call("GET", "/api/v1/admin/users?limit=abc", admin, ""),
+		"bad uuid":  e.call("PATCH", "/api/v1/admin/users/nope", admin, "{}"),
+	} {
+		if w.Code != 400 || !isProblem(w) {
+			t.Fatalf("%s: %d %s %s", name, w.Code, w.Header().Get("Content-Type"), w.Body)
+		}
+	}
+	if w := e.call("GET", "/api/v1/nope", nil, ""); w.Code != 404 || !isProblem(w) {
+		t.Fatalf("404: %d %s", w.Code, w.Body)
+	}
+	if w := e.call("DELETE", "/api/v1/me", admin, ""); w.Code != 405 || !isProblem(w) {
+		t.Fatalf("405: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestRevocationFailureIs500(t *testing.T) {
+	e := newEnv(t)
+	admin := e.login(t, "a1", "boss@x.com")
+	joe := e.login(t, "s1", "joe@x.com")
+	// Via the router the session loader fails first: must not be a success.
+	e.mr.SetError("boom")
+	if w := e.call("POST", "/api/v1/auth/logout", admin, ""); w.Code < 500 {
+		t.Fatalf("logout with redis down: %d", w.Code)
+	}
+	// Direct handler calls reach the revoke branch.
+	mk := func() *gin.Context {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest("POST", "/", nil)
+		c.Set(httpx.RequestIDKey, "r1")
+		return c
+	}
+	e.mr.SetError("")
+	as, err := e.s.Sessions.Get(context.Background(), admin.Value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.mr.SetError("boom")
+	c := mk()
+	c.Set(middleware.SessionKey, as)
+	resp, _ := e.s.AuthLogout(c, gen.AuthLogoutRequestObject{})
+	if p, ok := resp.(problemResp); !ok || p.p.Status != 500 || p.p.Code != "revoke_failed" || p.p.Detail != "internal error" {
+		t.Fatalf("logout: %#v", resp)
+	}
+	resp2, _ := e.s.AuthLogoutAll(c, gen.AuthLogoutAllRequestObject{})
+	if p, ok := resp2.(problemResp); !ok || p.p.Code != "revoke_failed" {
+		t.Fatalf("logout all: %#v", resp2)
+	}
+	e.mr.SetError("")
+	w := e.call("GET", "/api/v1/admin/users", admin, "")
+	var page struct{ Items []map[string]any }
+	_ = json.Unmarshal(w.Body.Bytes(), &page)
+	var joeID string
+	for _, u := range page.Items {
+		if u["email"] == "joe@x.com" {
+			joeID = u["id"].(string)
+		}
+	}
+	_ = joe
+	e.mr.SetError("boom")
+	c = mk()
+	c.Set(middleware.SessionKey, as)
+	uid := uuid.MustParse(joeID)
+	st := gen.AdminUpdateUserRequestStatus("disabled")
+	r3, _ := e.s.AdminUpdateUser(c, gen.AdminUpdateUserRequestObject{Id: uid, Body: &gen.AdminUpdateUserJSONRequestBody{Status: &st}})
+	if p, ok := r3.(problemResp); !ok || p.p.Status != 500 || p.p.Code != "revoke_failed" {
+		t.Fatalf("patch: %#v", r3)
 	}
 }

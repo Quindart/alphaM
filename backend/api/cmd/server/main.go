@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
+	"net/http"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/alpham/api/internal/auth"
 	"github.com/alpham/api/internal/config"
@@ -47,12 +50,26 @@ func main() {
 		Cfg: cfg, Repo: repo, Sessions: store, Google: auth.NewGoogle(oc, verifier, rdb),
 		AuthSvc: &service.Auth{Repo: repo, Sessions: store, AdminEmails: cfg.AdminEmails}, Log: lg,
 	}
-	r := handler.NewRouter(srv)
+	httpSrv := &http.Server{Addr: cfg.HTTPAddr, Handler: handler.NewRouter(srv),
+		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 120 * time.Second}
+	errCh := make(chan error, 1)
 	go func() {
 		lg.Info("http listening", "addr", cfg.HTTPAddr)
-		if err := r.Run(cfg.HTTPAddr); err != nil {
-			log.Fatal(err)
-		}
+		errCh <- httpSrv.ListenAndServe()
 	}()
-	<-ctx.Done()
+	var runErr error
+	select {
+	case <-ctx.Done():
+	case runErr = <-errCh:
+	}
+	shCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if err := httpSrv.Shutdown(shCtx); err != nil {
+		lg.Error("shutdown", "err", err)
+	}
+	pool.Close()
+	_ = rdb.Close()
+	if runErr != nil && !errors.Is(runErr, http.ErrServerClosed) {
+		log.Fatal(runErr)
+	}
 }
