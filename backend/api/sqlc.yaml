@@ -1,0 +1,24 @@
+version: "2"
+sql:
+  - engine: postgresql
+    schema:
+      - sqlc/schemas.sql
+      - migrations
+    queries: internal/repository/queries
+    gen:
+      go:
+        package: db
+        out: internal/repository/db
+        sql_package: pgx/v5
+        emit_enum_valid_method: true
+        rename:
+          core_user: User
+          core_users: User
+          core_user_role: UserRole
+          core_user_status: UserStatus
+          core_audit_log: AuditLog
+          core_audit_logs: AuditLog
+          core_user_role_admin: UserRoleAdmin
+          core_user_role_user: UserRoleUser
+          core_user_status_active: UserStatusActive
+          core_user_status_disabled: UserStatusDisabled
