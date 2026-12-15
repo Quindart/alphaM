@@ -217,7 +217,7 @@ Code sinh ra được commit; CI chạy `make gen && git diff --exit-code`.
 ## 8. Secret
 
 - Chỉ nằm trong `.env` (gitignore) và Jenkins Credentials. Repo chỉ có `.env.example` để trống.
-- Biến: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL`, `ADMIN_EMAILS`, `SESSION_SECRET`, `DATABASE_URL_API`, `DATABASE_URL_ANALYSIS`, `REDIS_URL`, `ALLOWED_ORIGINS`, `LLM_API_KEY` (#5).
+- Biến: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL`, `ADMIN_EMAILS`, `SESSION_SECRET`, `DATABASE_URL_API`, `DATABASE_URL_ANALYSIS`, `REDIS_URL`, `ALLOWED_ORIGINS`, `INTEGRATIONS_MASTER_KEY` (32 byte, mã hóa key bên thứ 3 — dùng ở #3). Key LLM và nhà cung cấp dữ liệu do admin nhập qua trang Integrations (#2/#3), không nằm trong `.env`.
 - Google client secret đã xuất hiện trong lịch sử chat — phải tạo secret mới trước khi lên production.
 
 ## 9. CI/CD (Jenkins)
