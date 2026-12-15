@@ -1,0 +1,51 @@
+package service
+
+import (
+	"context"
+	"errors"
+
+	"github.com/alpham/api/internal/auth"
+	"github.com/alpham/api/internal/repository"
+	"github.com/alpham/api/internal/repository/db"
+)
+
+// SeedUsers uses the same "cli:<email>" google_sub as MintSession so seeded and
+// minted users are one row per email (users.email is unique).
+func SeedUsers(ctx context.Context, repo *repository.Repo, env string) (int, error) {
+	if env == "prod" {
+		return 0, errors.New("refusing to seed in prod")
+	}
+	users := []struct {
+		email, name string
+		role        db.UserRole
+	}{
+		{"dev-admin@alpham.local", "Dev Admin", db.UserRoleAdmin},
+		{"dev-user@alpham.local", "Dev User", db.UserRoleUser},
+	}
+	for _, u := range users {
+		if _, err := repo.Q.UpsertUserByGoogleSub(ctx, db.UpsertUserByGoogleSubParams{
+			GoogleSub: "cli:" + u.email, Email: u.email, Name: u.name, Role: u.role,
+		}); err != nil {
+			return 0, err
+		}
+	}
+	return len(users), nil
+}
+
+func MintSession(ctx context.Context, repo *repository.Repo, store *auth.Store, email string, role db.UserRole) (string, error) {
+	u, err := repo.Q.UpsertUserByGoogleSub(ctx, db.UpsertUserByGoogleSubParams{
+		GoogleSub: "cli:" + email, Email: email, Name: email, Role: role,
+	})
+	if err != nil {
+		return "", err
+	}
+	if u.Status == db.UserStatusDisabled {
+		return "", ErrUserDisabled
+	}
+	sess, err := store.Create(ctx, UUIDString(u), string(u.Role), "cli", "admincli")
+	if err != nil {
+		return "", err
+	}
+	_ = Audit(ctx, repo, UUIDString(u), "session.mint", UUIDString(u), "cli", nil)
+	return sess.ID, nil
+}

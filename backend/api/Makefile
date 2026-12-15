@@ -8,7 +8,7 @@ run: ; air -c .air.toml
 sqlc: ; $(SQLC) generate
 gen: ; $(SQLC) generate && $(MAKE) gen-openapi
 migrate: ; $(MIGRATE) -path migrations -database "$(MIGRATE_URL)&x-migrations-table=core.schema_migrations" up
-seed: ; go run ./seeds
+seed: ; set -a; . ../../.env; set +a; go run ./seeds
 gen-openapi:
 	npx --yes @redocly/cli@1.34.25 bundle api/root.yml -o api/openapi.yml
 	npx --yes @redocly/cli@1.34.25 lint api/openapi.yml

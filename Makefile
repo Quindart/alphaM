@@ -1,5 +1,5 @@
 COMPOSE_DEV = docker compose -f deploy/compose/docker-compose.dev.yml
-.PHONY: up down ps check-dev gen gen-check test lint migrate seed dev db-reset
+.PHONY: up down ps check-dev gen gen-check test lint migrate seed dev db-reset dev-login
 up: ; $(COMPOSE_DEV) up -d --wait postgres redis
 down: ; $(COMPOSE_DEV) down
 ps: ; $(COMPOSE_DEV) ps
@@ -11,3 +11,6 @@ test: ; $(MAKE) -C backend/api test && $(MAKE) -C backend/analysis test && $(MAK
 lint: ; $(MAKE) -C backend/api lint && $(MAKE) -C backend/analysis lint && $(MAKE) -C frontend/app lint
 migrate: ; $(MAKE) -C backend/api migrate && $(MAKE) -C backend/analysis migrate
 seed: ; $(MAKE) -C backend/api seed
+# Dev login without Google: prints a DevTools snippet that sets the session cookie
+dev-login: ; @cd backend/api && set -a && . ../../.env && set +a && \
+	echo "document.cookie='alpham_sid='+'$$(go run ./cmd/admincli mint-session --email $${EMAIL:-dev-admin@alpham.local} --role admin)'+';path=/'"
