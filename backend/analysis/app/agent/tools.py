@@ -2,17 +2,15 @@
 
 from __future__ import annotations
 
-import ast
 import json
-import math
-import operator
 import uuid
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from app.expr import evaluate
 
 TOOL_LABELS = {"calculator": "Đang tính toán", "show_chart": "Đang vẽ biểu đồ", "show_table": "Đang dựng bảng"}
 
@@ -110,40 +108,6 @@ class ShowTableInput(_Strict):
     columns: list[Column] = Field(min_length=1, max_length=12)
 
 
-_BIN = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
-        ast.Mod: operator.mod, ast.Pow: operator.pow}
-_FUNCS: dict[str, Callable[..., Any]] = {"sqrt": math.sqrt, "log": math.log, "exp": math.exp, "abs": abs, "round": round, "min": min, "max": max}
-
-
-def _eval(node: ast.AST) -> float:
-    if isinstance(node, ast.Expression):
-        return _eval(node.body)
-    if isinstance(node, ast.Constant) and isinstance(node.value, int | float) and not isinstance(node.value, bool):
-        return float(node.value)
-    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub | ast.UAdd):
-        v = _eval(node.operand)
-        return -v if isinstance(node.op, ast.USub) else v
-    if isinstance(node, ast.BinOp) and type(node.op) in _BIN:
-        left, right = _eval(node.left), _eval(node.right)
-        if isinstance(node.op, ast.Pow) and (abs(right) > 100 or abs(left) > 1e6):
-            raise ValueError("exponent too large")
-        return float(_BIN[type(node.op)](left, right))
-    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _FUNCS
-            and not node.keywords and len(node.args) <= 8):
-        args = [_eval(a) for a in node.args]
-        if node.func.id == "round" and len(args) == 2:
-            return float(round(args[0], int(args[1])))
-        return float(_FUNCS[node.func.id](*args))
-    raise ValueError("unsupported expression")
-
-
-def _calc(expr: str) -> float:
-    v = _eval(ast.parse(expr, mode="eval"))
-    if not math.isfinite(v):
-        raise ValueError("result is not finite")
-    return v
-
-
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
@@ -163,9 +127,9 @@ def run_tool(name: str, tool_use_id: str, raw_input: object, cache: TurnCache) -
             calc_rows: list[dict[str, Any]] = []
             for it in inp.items:
                 try:
-                    calc_rows.append({"label": it.label, "value": round(_calc(it.expr), 10)})
-                except (ValueError, ZeroDivisionError, SyntaxError, TypeError, OverflowError) as e:
-                    return _err(f"Biểu thức '{it.label}' không hợp lệ: {type(e).__name__}")
+                    calc_rows.append({"label": it.label, "value": round(evaluate(it.expr), 10)})
+                except ValueError as e:
+                    return _err(f"Biểu thức '{it.label}' không hợp lệ: {e}")
             cache[tool_use_id] = calc_rows
             return ToolOutcome(content=json.dumps({"source_ref": tool_use_id, "rows": calc_rows}, ensure_ascii=False))
         if name == "show_chart":
