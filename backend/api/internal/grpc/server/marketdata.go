@@ -24,6 +24,9 @@ func New(d Deps) *grpc.Server {
 	if d.Keys != nil {
 		alphamv1.RegisterLLMKeyServiceServer(s, LLMKeyServer{keys: d.Keys})
 	}
+	if d.Integrations != nil {
+		alphamv1.RegisterIntegrationServiceServer(s, IntegrationServer{integ: d.Integrations})
+	}
 	return s
 }
 

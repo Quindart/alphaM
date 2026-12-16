@@ -77,6 +77,7 @@ func main() {
 		}
 	}
 	keys := &service.LLMKeys{Repo: repo, Box: box, Redis: rdb}
+	integ := &service.Integrations{Repo: repo, Box: box, Redis: rdb}
 	conn, analysis, err := client.DialAnalysis(cfg.AnalysisGRPCAddr)
 	if err != nil {
 		log.Fatal(err)
@@ -92,7 +93,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	gsrv := grpcserver.New(grpcserver.Deps{Keys: keys, InternalToken: cfg.InternalGRPCToken})
+	gsrv := grpcserver.New(grpcserver.Deps{Keys: keys, Integrations: integ, InternalToken: cfg.InternalGRPCToken})
 	errCh := make(chan error, 2)
 	go func() {
 		lg.Info("grpc listening", "addr", cfg.GRPCAddr)

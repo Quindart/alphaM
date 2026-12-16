@@ -17,6 +17,7 @@ import (
 
 type Deps struct {
 	Keys          *service.LLMKeys
+	Integrations  *service.Integrations
 	InternalToken string
 }
 
@@ -62,10 +63,12 @@ func (s LLMKeyServer) ReportKeyStatus(ctx context.Context, in *alphamv1.ReportKe
 	return &alphamv1.ReportKeyStatusResponse{}, nil
 }
 
-// internalAuth guards LLMKeyService with x-internal-token. Empty token (dev only; config enforces it in staging/prod) disables the check.
+// internalAuth guards LLMKeyService and IntegrationService with x-internal-token. Empty token (dev only; config enforces it in staging/prod) disables the check.
 func internalAuth(token string) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, h grpc.UnaryHandler) (any, error) {
-		if token != "" && strings.HasPrefix(info.FullMethod, "/alpham.v1.LLMKeyService/") {
+		guarded := strings.HasPrefix(info.FullMethod, "/alpham.v1.LLMKeyService/") ||
+			strings.HasPrefix(info.FullMethod, "/alpham.v1.IntegrationService/")
+		if token != "" && guarded {
 			md, _ := metadata.FromIncomingContext(ctx)
 			got := md.Get("x-internal-token")
 			if len(got) != 1 || subtle.ConstantTimeCompare([]byte(got[0]), []byte(token)) != 1 {
