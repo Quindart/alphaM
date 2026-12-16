@@ -1,0 +1,144 @@
+conversations:
+  get:
+    operationId: chatListConversations
+    tags: [chat]
+    parameters:
+      - $ref: ../schemas/common.yml#/Cursor
+      - $ref: ../schemas/common.yml#/Limit
+      - { name: archived, in: query, required: false, schema: { type: boolean } }
+      - { name: q, in: query, required: false, schema: { type: string, maxLength: 100 } }
+    responses:
+      '200': { description: Conversations, content: { application/json: { schema: { $ref: ../schemas/chat.yml#/ConversationPage } } } }
+      '400': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+  post:
+    operationId: chatCreateConversation
+    tags: [chat]
+    requestBody:
+      required: false
+      content: { application/json: { schema: { $ref: ../schemas/chat.yml#/CreateConversationRequest } } }
+    responses:
+      '201': { description: Created, content: { application/json: { schema: { $ref: ../schemas/chat.yml#/Conversation } } } }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+conversation:
+  get:
+    operationId: chatGetConversation
+    tags: [chat]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    responses:
+      '200': { description: Conversation, content: { application/json: { schema: { $ref: ../schemas/chat.yml#/Conversation } } } }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }
+  patch:
+    operationId: chatUpdateConversation
+    tags: [chat]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: ../schemas/chat.yml#/UpdateConversationRequest } } }
+    responses:
+      '200': { description: Updated, content: { application/json: { schema: { $ref: ../schemas/chat.yml#/Conversation } } } }
+      '400': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }
+  delete:
+    operationId: chatDeleteConversation
+    tags: [chat]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    responses:
+      '204': { description: Deleted }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }
+messages:
+  get:
+    operationId: chatListMessages
+    tags: [chat]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - $ref: ../schemas/common.yml#/Cursor
+      - $ref: ../schemas/common.yml#/Limit
+    responses:
+      '200': { description: Messages (ascending), content: { application/json: { schema: { $ref: ../schemas/chat.yml#/MessagePage } } } }
+      '400': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }
+  post:
+    operationId: chatSendMessage
+    tags: [chat]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: ../schemas/chat.yml#/SendMessageRequest } } }
+    responses:
+      '200': { description: 'SSE stream (events: token, tool_step, block, done, error)', content: { text/event-stream: { schema: { type: string } } } }
+      '400': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '409': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '413': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '502': { $ref: ../schemas/common.yml#/ProblemResponse }
+cancel:
+  post:
+    operationId: chatCancel
+    tags: [chat]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    responses:
+      '204': { description: Cancelled (or nothing running) }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }
+fork:
+  post:
+    operationId: chatForkConversation
+    tags: [chat]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: ../schemas/chat.yml#/ForkRequest } } }
+    responses:
+      '201': { description: New conversation, content: { application/json: { schema: { $ref: ../schemas/chat.yml#/Conversation } } } }
+      '400': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }
+feedback:
+  post:
+    operationId: chatMessageFeedback
+    tags: [chat]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: ../schemas/chat.yml#/FeedbackRequest } } }
+    responses:
+      '204': { description: Saved }
+      '400': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }
+attachments:
+  post:
+    operationId: chatUploadAttachment
+    tags: [chat]
+    requestBody:
+      required: true
+      content: { multipart/form-data: { schema: { $ref: ../schemas/chat.yml#/UploadAttachmentRequest } } }
+    responses:
+      '201': { description: Uploaded, content: { application/json: { schema: { $ref: ../schemas/chat.yml#/Attachment } } } }
+      '400': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '413': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '415': { $ref: ../schemas/common.yml#/ProblemResponse }
+attachment:
+  get:
+    operationId: chatGetAttachment
+    tags: [chat]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    responses:
+      '200': { description: File, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }

@@ -20,3 +20,11 @@ paths:
   /admin/llm-keys/order: { $ref: paths/llmkeys.yml#/order }
   /admin/llm-keys/test: { $ref: paths/llmkeys.yml#/test }
   /admin/llm-keys/{id}: { $ref: paths/llmkeys.yml#/key }
+  /chat/conversations: { $ref: paths/chat.yml#/conversations }
+  /chat/conversations/{id}: { $ref: paths/chat.yml#/conversation }
+  /chat/conversations/{id}/messages: { $ref: paths/chat.yml#/messages }
+  /chat/conversations/{id}/cancel: { $ref: paths/chat.yml#/cancel }
+  /chat/conversations/{id}/fork: { $ref: paths/chat.yml#/fork }
+  /chat/messages/{id}/feedback: { $ref: paths/chat.yml#/feedback }
+  /chat/attachments: { $ref: paths/chat.yml#/attachments }
+  /chat/attachments/{id}: { $ref: paths/chat.yml#/attachment }

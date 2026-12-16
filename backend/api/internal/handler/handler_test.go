@@ -27,6 +27,7 @@ import (
 	"github.com/alpham/api/internal/testutil"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/redis/go-redis/v9"
 	"golang.org/x/oauth2"
 )
@@ -378,3 +379,17 @@ func TestCallbackEmailConflict(t *testing.T) {
 		t.Fatalf("conflict: %d %s", w.Code, w.Body)
 	}
 }
+
+// cookies remembered by name so helpers can call as a user.
+var sessionsByName = map[*Server]map[string]*http.Cookie{}
+
+func (e env) remember(name string, c *http.Cookie) {
+	if sessionsByName[e.s] == nil {
+		sessionsByName[e.s] = map[string]*http.Cookie{}
+	}
+	sessionsByName[e.s][name] = c
+}
+
+func (e env) cookieFor(name string) *http.Cookie { return sessionsByName[e.s][name] }
+
+func uuidOf(id pgtype.UUID) string { return uuid.UUID(id.Bytes).String() }

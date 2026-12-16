@@ -42,6 +42,30 @@ func (r problemResp) VisitAdminUpdateLLMKeyResponse(w http.ResponseWriter) error
 func (r problemResp) VisitAdminDeleteLLMKeyResponse(w http.ResponseWriter) error   { return r.write(w) }
 func (r problemResp) VisitAdminReorderLLMKeysResponse(w http.ResponseWriter) error { return r.write(w) }
 func (r problemResp) VisitAdminTestLLMKeyResponse(w http.ResponseWriter) error     { return r.write(w) }
+func (r problemResp) VisitChatListConversationsResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
+func (r problemResp) VisitChatCreateConversationResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
+func (r problemResp) VisitChatGetConversationResponse(w http.ResponseWriter) error { return r.write(w) }
+func (r problemResp) VisitChatUpdateConversationResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
+func (r problemResp) VisitChatDeleteConversationResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
+func (r problemResp) VisitChatListMessagesResponse(w http.ResponseWriter) error { return r.write(w) }
+func (r problemResp) VisitChatForkConversationResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
+func (r problemResp) VisitChatMessageFeedbackResponse(w http.ResponseWriter) error { return r.write(w) }
+func (r problemResp) VisitChatSendMessageResponse(w http.ResponseWriter) error     { return r.write(w) }
+func (r problemResp) VisitChatCancelResponse(w http.ResponseWriter) error          { return r.write(w) }
+func (r problemResp) VisitChatUploadAttachmentResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
+func (r problemResp) VisitChatGetAttachmentResponse(w http.ResponseWriter) error { return r.write(w) }
 
 type redirectResp struct {
 	location string
