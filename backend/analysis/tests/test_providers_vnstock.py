@@ -190,3 +190,109 @@ def test_cache_hits_and_marks_stale_on_failure():
 
     t = c.get_or_load(("vnstock", "quotes", ["A"]), fail)
     assert t.stale is True and t.rows == [{"symbol": "A"}]
+
+
+# --- registry.test / secret safety / robust apply / mark_error / malformed rows ---
+
+SECRET = "SECRETVALUE123"
+
+
+class HealthyProvider(BaseProvider):
+    schema = ProviderSchema(id="healthy", label="Healthy", category="market", capabilities=("quotes",),
+                            fields=(Field("api_key", "API key", "secret"),))
+
+    def health(self):
+        return None
+
+
+class LeakyProvider(BaseProvider):
+    schema = ProviderSchema(id="leaky", label="Leaky", category="market", capabilities=("quotes",),
+                            fields=(Field("api_key", "API key", "secret"),))
+
+    def _on_configure(self):
+        raise ProviderError(f"rejected key {self.cfg['api_key']}")
+
+    def health(self):
+        raise ProviderError(f"down for {self.cfg['api_key']}")
+
+
+class HealthLeaky(LeakyProvider):
+    schema = ProviderSchema(id="hleaky", label="HLeaky", category="market", capabilities=("quotes",),
+                            fields=(Field("api_key", "API key", "secret"),))
+
+    def _on_configure(self):
+        return None
+
+
+class IntProvider(BaseProvider):
+    schema = ProviderSchema(id="intp", label="IntP", category="market", capabilities=("quotes",),
+                            fields=(Field("n", "N", "int", default=2),))
+
+    def _on_configure(self):
+        self.cfg["n"] = int(self.cfg["n"])
+
+
+def test_registry_test_success_returns_latency():
+    reg = ProviderRegistry([HealthyProvider])
+    ms = reg.test("healthy", {"api_key": SECRET})
+    assert isinstance(ms, int) and ms >= 0
+
+
+def test_registry_test_failure_does_not_leak_secret():
+    reg = ProviderRegistry([HealthLeaky, LeakyProvider])
+    with pytest.raises(ProviderError) as ei:
+        reg.test("hleaky", {"api_key": SECRET})
+    assert SECRET not in str(ei.value)
+    with pytest.raises(ProviderError) as ei2:
+        reg.test("leaky", {"api_key": SECRET})
+    assert SECRET not in str(ei2.value)
+
+
+def test_registry_test_unknown_provider_vietnamese():
+    with pytest.raises(ProviderError, match="nguồn không tồn tại"):
+        ProviderRegistry([HealthyProvider]).test("nope", {})
+
+
+def test_state_never_contains_secret():
+    reg = ProviderRegistry([LeakyProvider])
+    reg.apply([ProviderConfig("leaky", True, {"api_key": SECRET})])
+    st = reg.state("leaky")
+    assert st[0] == "error" and SECRET not in st[1]
+    with pytest.raises(NotConfigured) as ei:
+        reg.get("leaky")
+    assert SECRET not in str(ei.value)
+
+
+def test_apply_survives_bad_int_config():
+    reg = ProviderRegistry([IntProvider, FreeProvider])
+    reg.apply([ProviderConfig("intp", True, {"n": "abc"}), ProviderConfig("free", True, {})])
+    assert reg.state("intp") == ("error", "cấu hình không hợp lệ")
+    assert reg.state("free")[0] == "ready"
+
+
+def test_mark_error_skips_provider_in_route():
+    reg = routed()
+    reg.apply([ProviderConfig("keyed", True, {"api_key": SECRET}), ProviderConfig("free", True, {})])
+    assert isinstance(reg.route("quotes"), KeyedProvider)
+    reg.mark_error("keyed", f"timeout using {SECRET} " + "x" * 300)
+    st = reg.state("keyed")
+    assert st[0] == "error" and SECRET not in st[1] and len(st[1]) <= 120
+    assert isinstance(reg.route("quotes"), FreeProvider)
+
+
+def test_malformed_row_becomes_provider_error():
+    class BadClient(FakeClient):
+        def history(self, symbol, start, end):
+            return [{"time": "2026-12-01", "open": 1.0}]
+
+        def ratios(self, symbol, period):
+            return [{"period": "2026-Q3"}]
+
+    p = VnstockProvider(client_factory=BadClient, today=lambda: date(2026, 12, 16))
+    p.configure({"rate_limit_per_s": 100})
+    with pytest.raises(ProviderError):
+        p.candles(["HPG"], 2)
+    with pytest.raises(ProviderError):
+        p.quotes(["HPG"])
+    with pytest.raises(ProviderError):
+        p.fundamentals(["HPG"], "quarter")

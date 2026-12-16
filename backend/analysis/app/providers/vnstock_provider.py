@@ -5,6 +5,7 @@ Prices are in thousand VND, as vnstock returns them. The optional api_key is a s
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable
 from datetime import date, timedelta
 from typing import Any, Protocol
@@ -22,6 +23,19 @@ class VnstockClient(Protocol):
 
 def _no_client(source: str) -> VnstockClient:
     raise ProviderError("vnstock client chưa được cài")
+
+
+def _safe_rows(fn: Callable[..., Any]) -> Callable[..., Any]:
+    """Turn malformed library output (missing key, bad type) into a typed ProviderError."""
+    @functools.wraps(fn)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        try:
+            return fn(*args, **kwargs)
+        except ProviderError:
+            raise
+        except (KeyError, ValueError, TypeError, IndexError, ArithmeticError) as e:
+            raise ProviderError(f"vnstock trả dữ liệu không đúng định dạng: {type(e).__name__}") from e
+    return wrapper
 
 
 class VnstockProvider(BaseProvider):
@@ -66,15 +80,18 @@ class VnstockProvider(BaseProvider):
         except Exception as e:  # library raises anything; never leak details
             raise ProviderError(f"vnstock lỗi khi lấy {what}: {type(e).__name__}") from e
 
+    @_safe_rows
     def _history(self, sym: str, days: int) -> list[dict[str, Any]]:
         end = self._today()
         start = end - timedelta(days=int(days * 1.6) + 7)
         rows = self._call(sym, self._c().history, sym, start, end)
         return sorted(rows, key=lambda r: str(r["time"]))[-days:]
 
+    @_safe_rows
     def health(self) -> None:
         self._history("VNINDEX", 2)
 
+    @_safe_rows
     def quotes(self, symbols: list[str]) -> Table:
         rows: list[dict[str, Any]] = []
         for sym in symbols:
@@ -89,6 +106,7 @@ class VnstockProvider(BaseProvider):
         as_of = max((r["date"] for r in rows), default="")
         return make_table("quotes", rows, self._label, as_of)
 
+    @_safe_rows
     def candles(self, symbols: list[str], days: int) -> Table:
         rows: list[dict[str, Any]] = []
         for sym in symbols:
@@ -98,6 +116,7 @@ class VnstockProvider(BaseProvider):
         as_of = max((r["date"] for r in rows), default="")
         return make_table("candles", rows, self._label, as_of)
 
+    @_safe_rows
     def fundamentals(self, symbols: list[str], period: str) -> Table:
         rows: list[dict[str, Any]] = []
         for sym in symbols:
@@ -105,5 +124,6 @@ class VnstockProvider(BaseProvider):
                 rows.append({"symbol": sym, "period": r["period"], "metric": r["metric"], "value": r["value"]})
         return make_table("fundamentals", rows, self._label)
 
+    @_safe_rows
     def group_symbols(self, group: str) -> list[str]:
         return list(self._call(group, self._c().group, group))
