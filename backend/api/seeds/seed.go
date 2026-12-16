@@ -25,4 +25,11 @@ func main() {
 		log.Fatal(err)
 	}
 	log.Printf("seeded %d users", n)
+	pipes := &service.Pipelines{Repo: repository.New(pool),
+		Validate: func(context.Context, []byte) ([]service.GraphErr, error) { return nil, nil }}
+	np, err := service.SeedPipelines(context.Background(), pipes)
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("seeded %d pipelines", np)
 }

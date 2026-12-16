@@ -437,3 +437,283 @@ export const ChatGetAttachmentParams = zod.object({
 })
 
 export const ChatGetAttachmentResponse = zod.unknown()
+
+
+export const AdminListIntegrationsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "label": zod.string(),
+  "category": zod.string(),
+  "capabilities": zod.array(zod.string()),
+  "fields": zod.array(zod.object({
+  "key": zod.string(),
+  "label": zod.string(),
+  "type": zod.enum(['string', 'int', 'url', 'enum', 'list', 'secret', 'secret_multiline']),
+  "required": zod.boolean(),
+  "help": zod.string().optional(),
+  "default": zod.unknown().optional(),
+  "options": zod.array(zod.string()).optional()
+})),
+  "config": zod.record(zod.string(), zod.unknown()),
+  "secrets": zod.record(zod.string(), zod.string()).describe('last4 of each stored secret field'),
+  "enabled": zod.boolean(),
+  "state": zod.enum(['disabled', 'needs_key', 'ready', 'error']),
+  "health": zod.enum(['untested', 'ok', 'error']),
+  "last_checked_at": zod.iso.datetime({"offset":true}).nullish(),
+  "last_latency_ms": zod.int().nullish(),
+  "last_error": zod.string()
+}))
+})
+
+
+export const AdminSaveIntegrationParams = zod.object({
+  "id": zod.string()
+})
+
+export const AdminSaveIntegrationBody = zod.object({
+  "config": zod.record(zod.string(), zod.unknown()).optional(),
+  "secrets": zod.record(zod.string(), zod.string().nullable()).optional().describe('per secret field: string = set, "" = keep, null = delete'),
+  "enabled": zod.boolean().optional()
+})
+
+export const AdminSaveIntegrationResponse = zod.object({
+  "id": zod.string(),
+  "label": zod.string(),
+  "category": zod.string(),
+  "capabilities": zod.array(zod.string()),
+  "fields": zod.array(zod.object({
+  "key": zod.string(),
+  "label": zod.string(),
+  "type": zod.enum(['string', 'int', 'url', 'enum', 'list', 'secret', 'secret_multiline']),
+  "required": zod.boolean(),
+  "help": zod.string().optional(),
+  "default": zod.unknown().optional(),
+  "options": zod.array(zod.string()).optional()
+})),
+  "config": zod.record(zod.string(), zod.unknown()),
+  "secrets": zod.record(zod.string(), zod.string()).describe('last4 of each stored secret field'),
+  "enabled": zod.boolean(),
+  "state": zod.enum(['disabled', 'needs_key', 'ready', 'error']),
+  "health": zod.enum(['untested', 'ok', 'error']),
+  "last_checked_at": zod.iso.datetime({"offset":true}).nullish(),
+  "last_latency_ms": zod.int().nullish(),
+  "last_error": zod.string()
+})
+
+
+export const AdminPatchIntegrationParams = zod.object({
+  "id": zod.string()
+})
+
+export const AdminPatchIntegrationBody = zod.object({
+  "enabled": zod.boolean()
+})
+
+export const AdminPatchIntegrationResponse = zod.object({
+  "id": zod.string(),
+  "label": zod.string(),
+  "category": zod.string(),
+  "capabilities": zod.array(zod.string()),
+  "fields": zod.array(zod.object({
+  "key": zod.string(),
+  "label": zod.string(),
+  "type": zod.enum(['string', 'int', 'url', 'enum', 'list', 'secret', 'secret_multiline']),
+  "required": zod.boolean(),
+  "help": zod.string().optional(),
+  "default": zod.unknown().optional(),
+  "options": zod.array(zod.string()).optional()
+})),
+  "config": zod.record(zod.string(), zod.unknown()),
+  "secrets": zod.record(zod.string(), zod.string()).describe('last4 of each stored secret field'),
+  "enabled": zod.boolean(),
+  "state": zod.enum(['disabled', 'needs_key', 'ready', 'error']),
+  "health": zod.enum(['untested', 'ok', 'error']),
+  "last_checked_at": zod.iso.datetime({"offset":true}).nullish(),
+  "last_latency_ms": zod.int().nullish(),
+  "last_error": zod.string()
+})
+
+
+export const AdminTestIntegrationParams = zod.object({
+  "id": zod.string()
+})
+
+export const AdminTestIntegrationBody = zod.object({
+  "config": zod.record(zod.string(), zod.unknown()).optional(),
+  "secrets": zod.record(zod.string(), zod.string().nullable()).optional().describe('per secret field: string = set, "" = keep, null = delete'),
+  "enabled": zod.boolean().optional()
+})
+
+export const AdminTestIntegrationResponse = zod.object({
+  "ok": zod.boolean(),
+  "latency_ms": zod.int().optional(),
+  "error": zod.string().optional()
+})
+
+
+export const AdminListPipelinesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "slug": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "enabled_for_chat": zod.boolean(),
+  "graph": zod.record(zod.string(), zod.unknown()).describe('{nodes: [{id, type, config, position}], edges: [{id, from: {node, port}, to: {node, port}}]}'),
+  "version": zod.int(),
+  "last_run_status": zod.string().nullish(),
+  "last_run_at": zod.iso.datetime({"offset":true}).nullish(),
+  "created_at": zod.iso.datetime({"offset":true}),
+  "updated_at": zod.iso.datetime({"offset":true})
+}))
+})
+
+
+export const AdminCreatePipelineBody = zod.object({
+  "template": zod.enum(['market_overview', 'symbol_analysis']).optional(),
+  "slug": zod.string().optional(),
+  "title": zod.string().optional(),
+  "description": zod.string().optional(),
+  "graph": zod.record(zod.string(), zod.unknown()).optional().describe('{nodes: [{id, type, config, position}], edges: [{id, from: {node, port}, to: {node, port}}]}')
+})
+
+export const AdminCreatePipelineResponse = zod.object({
+  "id": zod.uuid(),
+  "slug": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "enabled_for_chat": zod.boolean(),
+  "graph": zod.record(zod.string(), zod.unknown()).describe('{nodes: [{id, type, config, position}], edges: [{id, from: {node, port}, to: {node, port}}]}'),
+  "version": zod.int(),
+  "last_run_status": zod.string().nullish(),
+  "last_run_at": zod.iso.datetime({"offset":true}).nullish(),
+  "created_at": zod.iso.datetime({"offset":true}),
+  "updated_at": zod.iso.datetime({"offset":true})
+})
+
+
+export const AdminGetPipelineParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const AdminGetPipelineResponse = zod.object({
+  "id": zod.uuid(),
+  "slug": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "enabled_for_chat": zod.boolean(),
+  "graph": zod.record(zod.string(), zod.unknown()).describe('{nodes: [{id, type, config, position}], edges: [{id, from: {node, port}, to: {node, port}}]}'),
+  "version": zod.int(),
+  "last_run_status": zod.string().nullish(),
+  "last_run_at": zod.iso.datetime({"offset":true}).nullish(),
+  "created_at": zod.iso.datetime({"offset":true}),
+  "updated_at": zod.iso.datetime({"offset":true})
+})
+
+
+export const AdminUpdatePipelineParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const AdminUpdatePipelineBody = zod.object({
+  "version": zod.int(),
+  "slug": zod.string(),
+  "title": zod.string(),
+  "description": zod.string().optional(),
+  "graph": zod.record(zod.string(), zod.unknown()).describe('{nodes: [{id, type, config, position}], edges: [{id, from: {node, port}, to: {node, port}}]}')
+})
+
+export const AdminUpdatePipelineResponse = zod.object({
+  "id": zod.uuid(),
+  "slug": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "enabled_for_chat": zod.boolean(),
+  "graph": zod.record(zod.string(), zod.unknown()).describe('{nodes: [{id, type, config, position}], edges: [{id, from: {node, port}, to: {node, port}}]}'),
+  "version": zod.int(),
+  "last_run_status": zod.string().nullish(),
+  "last_run_at": zod.iso.datetime({"offset":true}).nullish(),
+  "created_at": zod.iso.datetime({"offset":true}),
+  "updated_at": zod.iso.datetime({"offset":true})
+})
+
+
+export const AdminPatchPipelineParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const AdminPatchPipelineBody = zod.object({
+  "enabled_for_chat": zod.boolean()
+})
+
+export const AdminPatchPipelineResponse = zod.object({
+  "id": zod.uuid(),
+  "slug": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "enabled_for_chat": zod.boolean(),
+  "graph": zod.record(zod.string(), zod.unknown()).describe('{nodes: [{id, type, config, position}], edges: [{id, from: {node, port}, to: {node, port}}]}'),
+  "version": zod.int(),
+  "last_run_status": zod.string().nullish(),
+  "last_run_at": zod.iso.datetime({"offset":true}).nullish(),
+  "created_at": zod.iso.datetime({"offset":true}),
+  "updated_at": zod.iso.datetime({"offset":true})
+})
+
+
+export const AdminDeletePipelineParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const AdminDeletePipelineResponse = zod.void()
+
+
+export const AdminRunPipelineParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const AdminRunPipelineBody = zod.object({
+  "params": zod.record(zod.string(), zod.unknown()).optional()
+})
+
+export const AdminRunPipelineResponse = zod.unknown()
+
+
+export const AdminListPipelineRunsParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const adminListPipelineRunsQueryLimitDefault = 20;
+export const adminListPipelineRunsQueryLimitMin = 1;
+export const adminListPipelineRunsQueryLimitMax = 50;
+
+
+
+export const AdminListPipelineRunsQueryParams = zod.object({
+  "limit": zod.int().min(adminListPipelineRunsQueryLimitMin).max(adminListPipelineRunsQueryLimitMax).default(adminListPipelineRunsQueryLimitDefault)
+})
+
+export const AdminListPipelineRunsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "pipeline_version": zod.int(),
+  "trigger": zod.enum(['manual', 'chat']),
+  "status": zod.enum(['running', 'ok', 'partial', 'error', 'cancelled']),
+  "params": zod.record(zod.string(), zod.unknown()),
+  "node_results": zod.record(zod.string(), zod.unknown()),
+  "error": zod.string(),
+  "started_at": zod.iso.datetime({"offset":true}),
+  "finished_at": zod.iso.datetime({"offset":true}).nullish()
+}))
+})
+
+
+export const AdminCancelPipelineRunParams = zod.object({
+  "run_id": zod.uuid()
+})
+
+export const AdminCancelPipelineRunResponse = zod.void()
+
+
+export const AdminListPipelineNodeTypesResponse = zod.object({
+  "items": zod.array(zod.record(zod.string(), zod.unknown()))
+})

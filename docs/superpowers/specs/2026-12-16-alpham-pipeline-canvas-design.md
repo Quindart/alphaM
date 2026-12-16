@@ -94,7 +94,7 @@ Node nguồn có cấu hình **nguồn dự phòng** tùy chọn (ví dụ `ssi_
 
 - `graph`: `{ "nodes": [{ "id", "type", "config", "position": {x, y} }], "edges": [{ "id", "from": {node, port}, "to": {node, port} }] }`.
 - Lưu dùng optimistic lock theo `version` (409 khi lệch). Mọi thay đổi ghi `audit_logs`.
-- Go kiểm tra graph khi lưu (kiểu ở hai đầu dây, DAG, giới hạn). Danh mục node và kiểu cổng là một file JSON dùng chung (`proto/pipeline/nodes.json`), sinh hằng cho Go, Python, TS — một nguồn sự thật.
+- Go kiểm tra graph khi lưu (kiểu ở hai đầu dây, DAG, giới hạn). Danh mục node và kiểu cổng nằm trong code Python (`app/pipeline/registry.py`) — một nguồn sự thật. Go kiểm tra graph bằng gRPC `ValidatePipeline`; FE lấy danh mục qua `GET /api/v1/admin/pipeline-node-types`.
 - Cấu hình và secret của nguồn: bảng `integration_providers` / `integration_secrets` theo spec #3 §3.2 (AES-256-GCM, `INTEGRATIONS_MASTER_KEY`), tạo ở P1 — chi tiết ở §9a.
 
 ## 6. Engine (Python `analysis`, `app/pipeline/`)

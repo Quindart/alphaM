@@ -30,17 +30,32 @@ import type {
 
 import type {
   AdminListAuditLogsParams,
+  AdminListPipelineRunsParams,
   AdminListUsersParams,
   AdminUpdateUserRequest,
   AuditLogPage,
   CreateLLMKeysRequest,
+  CreatePipelineRequest,
+  GraphProblemResponseResponse,
+  Integration,
+  IntegrationList,
   LLMKey,
   LLMKeyList,
+  NodeTypeList,
+  PatchIntegrationRequest,
+  PatchPipelineRequest,
+  Pipeline,
+  PipelineList,
+  PipelineRunList,
   ProblemResponseResponse,
   ReorderLLMKeysRequest,
+  RunPipelineRequest,
+  SaveIntegrationRequest,
+  TestIntegrationResult,
   TestLLMKeyRequest,
   TestLLMKeyResult,
   UpdateLLMKeyRequest,
+  UpdatePipelineRequest,
   User,
   UserPage
 } from '../model';
@@ -70,6 +85,403 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   }
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
+
+const createEventStream = <T>(
+  initialResponse: Response,
+  fetchFn: (url: string, init?: RequestInit) => Promise<Response>,
+  url: string,
+  init: RequestInit,
+  sseOptions?: {
+    retryDelay?: number | undefined;
+    maxRetryDelay?: number | undefined;
+    reconnect?: boolean | undefined;
+  },
+  reviver?: (key: string, value: unknown) => unknown,
+  isNoContentStatus?: (status: number) => boolean,
+  parseModes:
+    | 'json'
+    | 'text'
+    | 'auto'
+    | Partial<Record<string, 'json' | 'text' | 'auto'>> = 'json',
+  transformEvent?: (data: T) => T,
+): AsyncIterable<T> => ({
+  async *[Symbol.asyncIterator]() {
+    const g = globalThis as unknown as {
+      TextDecoder: new () => {
+        decode(input?: Uint8Array, options?: { stream?: boolean }): string;
+      };
+      TextEncoder: new () => {
+        encode(input?: string): Uint8Array;
+      };
+      setTimeout: (cb: () => void, ms: number) => unknown;
+      clearTimeout: (id: unknown) => void;
+    };
+    const MAX_SSE_BUFFER_SIZE = 16 * 1024 * 1024;
+    const signal =
+      (
+        init as {
+          signal?: {
+            readonly aborted: boolean;
+            addEventListener(
+              type: 'abort',
+              listener: () => void,
+              options?: { once?: boolean },
+            ): void;
+            removeEventListener(type: 'abort', listener: () => void): void;
+          } | null;
+        }
+      ).signal ?? undefined;
+    const initialStatus = initialResponse.status;
+    const statusKey = String(initialStatus);
+    const parseMode =
+      typeof parseModes === 'string'
+        ? parseModes
+        : (parseModes[statusKey] ??
+          parseModes[`${statusKey.charAt(0)}XX`] ??
+          'auto');
+    const method = (init.method ?? 'GET').toUpperCase();
+    // A stream body is consumed by the first request and cannot be resent.
+    const hasStreamBody =
+      typeof (init.body as { getReader?: unknown } | null | undefined)
+        ?.getReader === 'function';
+    const canReconnect =
+      !hasStreamBody &&
+      (sseOptions?.reconnect ?? (method !== 'POST' && method !== 'PATCH'));
+    // Timers treat delays above 2^31 - 1 ms as 1 ms.
+    const maxDelay = Math.min(
+      2147483647,
+      Math.max(0, sseOptions?.maxRetryDelay ?? 30000),
+    );
+    let baseDelay = Math.max(0, sseOptions?.retryDelay ?? 3000);
+    let currentDelay = Math.min(baseDelay, maxDelay);
+    let lastEventId = '';
+    let lastEventIdBuffer = '';
+    let hasServerEventId = false;
+    let hasServerEventIdBuffer = false;
+    let res: Response | undefined = initialResponse;
+    let isInitial = true;
+
+    const cancelBody = (response: Response) => {
+      const body = (
+        response as { body?: { cancel?(): Promise<unknown> } | null }
+      ).body;
+      void body?.cancel?.().catch(() => {});
+    };
+
+    if (signal?.aborted) {
+      cancelBody(res);
+      return;
+    }
+
+    const waitDelay = (ms: number) =>
+      new Promise<boolean>((resolve) => {
+        if (signal?.aborted) {
+          resolve(false);
+          return;
+        }
+        const onAbort = () => {
+          g.clearTimeout(timer);
+          resolve(false);
+        };
+        const timer = g.setTimeout(() => {
+          signal?.removeEventListener('abort', onAbort);
+          resolve(true);
+        }, ms);
+        signal?.addEventListener('abort', onAbort, { once: true });
+      });
+
+    const mergeLastEventId = (
+      headers: RequestInit['headers'],
+      id: string,
+    ): NonNullable<RequestInit['headers']> => {
+      const entries: [string, string][] = [];
+      if (headers) {
+        const raw =
+          headers instanceof Headers
+            ? headers.entries()
+            : Symbol.iterator in headers
+              ? Array.from(
+                  headers as Iterable<Iterable<string>>,
+                  (entry) => Array.from(entry) as [string, string],
+                )
+              : Object.entries(headers as Record<string, string>);
+        for (const [k, v] of raw) {
+          if (k.toLowerCase() !== 'last-event-id') entries.push([k, v]);
+        }
+      }
+      if (id) {
+        const encodedId = Array.from(
+          new g.TextEncoder().encode(id),
+          (byte) => String.fromCharCode(byte),
+        ).join('');
+        entries.push(['Last-Event-ID', encodedId]);
+      }
+      return Object.fromEntries(entries) as NonNullable<RequestInit['headers']>;
+    };
+
+    while (!signal?.aborted) {
+      if (!res) {
+        if (!canReconnect) return;
+        const shouldContinue = await waitDelay(currentDelay);
+        if (!shouldContinue || signal?.aborted) return;
+        const reconnectInit: RequestInit =
+          lastEventId || hasServerEventId
+            ? { ...init, headers: mergeLastEventId(init.headers, lastEventId) }
+            : init;
+        try {
+          res = await fetchFn(url, reconnectInit);
+        } catch (err) {
+          if (signal?.aborted) return;
+          if (
+            (err as { orvalSseFatal?: unknown } | null)?.orvalSseFatal === true
+          ) {
+            throw err;
+          }
+          currentDelay = Math.min(currentDelay * 2, maxDelay);
+          continue;
+        }
+      }
+
+      const wasInitial = isInitial;
+      isInitial = false;
+      if (res.status === 204 || isNoContentStatus?.(res.status)) {
+        cancelBody(res);
+        return;
+      }
+      if (!res.ok) {
+        const status = res.status;
+        cancelBody(res);
+        res = undefined;
+        if (
+          wasInitial ||
+          (status >= 400 && status < 500 && status !== 408 && status !== 429)
+        ) {
+          return;
+        }
+        currentDelay = Math.min(currentDelay * 2, maxDelay);
+        continue;
+      }
+      if (!wasInitial && res.status !== initialStatus) {
+        cancelBody(res);
+        return;
+      }
+
+      const mediaType =
+        res.headers
+          .get('content-type')
+          ?.split(';', 1)[0]
+          ?.trim()
+          .toLowerCase() ?? '';
+      if (mediaType !== 'text/event-stream') {
+        cancelBody(res);
+        return;
+      }
+
+      const body = (
+        res as {
+          body?: {
+            getReader(): {
+              read(): Promise<{ done: boolean; value?: Uint8Array }>;
+              cancel(): Promise<unknown>;
+              releaseLock(): void;
+            };
+          } | null;
+        }
+      ).body;
+      res = undefined;
+      if (!body) {
+        if (!wasInitial) currentDelay = Math.min(currentDelay * 2, maxDelay);
+        continue;
+      }
+
+      lastEventIdBuffer = lastEventId;
+      hasServerEventIdBuffer = hasServerEventId;
+      const reader = body.getReader();
+      const decoder = new g.TextDecoder();
+      let lineParts: string[] = [];
+      let lineLength = 0;
+      let isFirstChunk = true;
+      let skipLeadingLf = false;
+      let dataLines: string[] = [];
+      let dataLength = 0;
+      let eventType = '';
+      let receivedEvent = false;
+      let receivedRetry = false;
+      let streamDone = false;
+      let isFatal = false;
+
+      const onAbortRead = () => {
+        void reader.cancel().catch(() => {});
+      };
+      signal?.addEventListener('abort', onAbortRead, { once: true });
+
+      const dispatchEvent = (): { data: string; event: string } | undefined => {
+        if (hasServerEventIdBuffer) {
+          lastEventId = lastEventIdBuffer;
+          hasServerEventId = true;
+        }
+        const type = eventType || 'message';
+        eventType = '';
+        if (dataLines.length === 0) return undefined;
+        const data = dataLines.join('\n');
+        dataLines = [];
+        dataLength = 0;
+        if (data === '' && parseMode === 'json') return undefined;
+        return { data, event: type };
+      };
+
+      const processLine = (
+        line: string,
+      ): { data: string; event: string } | undefined => {
+        if (line === '') return dispatchEvent();
+        if (line.startsWith(':')) return undefined;
+        const colonIdx = line.indexOf(':');
+        const field = colonIdx === -1 ? line : line.slice(0, colonIdx);
+        let value = colonIdx === -1 ? '' : line.slice(colonIdx + 1);
+        if (value.startsWith(' ')) value = value.slice(1);
+        if (field === 'data') {
+          dataLength += (dataLines.length > 0 ? 1 : 0) + value.length;
+          if (dataLength > MAX_SSE_BUFFER_SIZE) {
+            isFatal = true;
+            throw new globalThis.Error('SSE event data buffer limit exceeded');
+          }
+          dataLines.push(value);
+        } else if (field === 'event') {
+          eventType = value;
+        } else if (field === 'id') {
+          if (!value.includes('\0')) {
+            lastEventIdBuffer = value;
+            hasServerEventIdBuffer = true;
+          }
+        } else if (field === 'retry') {
+          if (/^\d+$/.test(value)) {
+            baseDelay = Number(value);
+            currentDelay = Math.min(baseDelay, maxDelay);
+            receivedRetry = true;
+          }
+        }
+        return undefined;
+      };
+
+      try {
+        while (!signal?.aborted) {
+          const { done, value } = await reader.read();
+          if (signal?.aborted) return;
+          if (done) {
+            streamDone = true;
+            break;
+          }
+          let text = decoder.decode(value, { stream: true });
+          if (text.length === 0) continue;
+          if (isFirstChunk) {
+            isFirstChunk = false;
+            if (text.startsWith('\uFEFF')) text = text.slice(1);
+            if (text.length === 0) continue;
+          }
+          let start = 0;
+          if (skipLeadingLf) {
+            skipLeadingLf = false;
+            if (text.charCodeAt(0) === 10) start = 1;
+          }
+          for (let i = start; i < text.length; i++) {
+            const code = text.charCodeAt(i);
+            if (code === 13 || code === 10) {
+              if (lineLength + (i - start) > MAX_SSE_BUFFER_SIZE) {
+                isFatal = true;
+                throw new globalThis.Error('SSE line buffer limit exceeded');
+              }
+              if (i > start) lineParts.push(text.slice(start, i));
+              const line =
+                lineParts.length === 0
+                  ? ''
+                  : lineParts.length === 1
+                    ? (lineParts[0] ?? '')
+                    : lineParts.join('');
+              lineParts = [];
+              lineLength = 0;
+              if (code === 13) {
+                if (i + 1 < text.length) {
+                  if (text.charCodeAt(i + 1) === 10) i++;
+                } else {
+                  skipLeadingLf = true;
+                }
+              }
+              start = i + 1;
+              const event = processLine(line);
+              if (event) {
+                receivedEvent = true;
+                currentDelay = Math.min(baseDelay, maxDelay);
+                let parsed: T;
+                if (parseMode === 'text') {
+                  parsed = event.data as T;
+                } else {
+                  // The reviver only runs once the text is valid JSON, so
+                  // an error after it was called is fatal even in auto mode.
+                  let reviverCalled = false;
+                  try {
+                    parsed = JSON.parse(
+                      event.data,
+                      reviver
+                        ? function (this: unknown, key: string, value: unknown) {
+                            reviverCalled = true;
+                            return reviver.call(this, key, value);
+                          }
+                        : undefined,
+                    ) as T;
+                  } catch (err) {
+                    if (parseMode === 'auto' && !reviverCalled) {
+                      parsed = event.data as T;
+                    } else {
+                      isFatal = true;
+                      throw err;
+                    }
+                  }
+                }
+                if (transformEvent) {
+                  try {
+                    parsed = transformEvent(parsed);
+                  } catch (err) {
+                    isFatal = true;
+                    throw err;
+                  }
+                }
+                yield parsed;
+                if (signal?.aborted) return;
+              }
+            }
+          }
+          if (start < text.length) {
+            lineLength += text.length - start;
+            if (lineLength > MAX_SSE_BUFFER_SIZE) {
+              isFatal = true;
+              throw new globalThis.Error('SSE line buffer limit exceeded');
+            }
+            lineParts.push(start === 0 ? text : text.slice(start));
+          }
+        }
+      } catch (err) {
+        if (isFatal) throw err;
+        if (signal?.aborted) return;
+        if (!canReconnect) throw err;
+      } finally {
+        signal?.removeEventListener('abort', onAbortRead);
+        if (!streamDone) {
+          try {
+            await reader.cancel();
+          } catch {
+            // ignore cancel errors
+          }
+        }
+        reader.releaseLock();
+      }
+
+      if (signal?.aborted) return;
+      if (!wasInitial && !receivedEvent && !receivedRetry) {
+        currentDelay = Math.min(currentDelay * 2, maxDelay);
+      }
+    }
+  },
+});
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -927,3 +1339,1090 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getAdminDeleteLLMKeyMutationOptions(options), queryClient);
     }
+    export const getAdminListIntegrationsUrl = () => {
+
+
+
+
+  return `/api/v1/admin/integrations`
+}
+
+export const adminListIntegrations = async ( options?: Parameters<typeof customFetch>[1]): Promise<IntegrationList> => {
+
+  return customFetch<IntegrationList>(getAdminListIntegrationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminListIntegrationsQueryKey = () => {
+    const queryKey = [
+    `/api/v1/admin/integrations`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof adminListIntegrations>>, ProblemResponseResponse>;
+    }
+
+
+export const getAdminListIntegrationsQueryOptions = <TData = Awaited<ReturnType<typeof adminListIntegrations>>, TError = ProblemResponseResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListIntegrations>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminListIntegrationsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminListIntegrations>>> = ({ signal }) => adminListIntegrations({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminListIntegrations>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListIntegrations>>, TError> }
+}
+
+export type AdminListIntegrationsQueryResult = NonNullable<Awaited<ReturnType<typeof adminListIntegrations>>>
+export type AdminListIntegrationsQueryError = ProblemResponseResponse
+
+
+export function useAdminListIntegrations<TData = Awaited<ReturnType<typeof adminListIntegrations>>, TError = ProblemResponseResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListIntegrations>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminListIntegrations>>,
+          TError,
+          Awaited<ReturnType<typeof adminListIntegrations>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListIntegrations>>, TError> }
+export function useAdminListIntegrations<TData = Awaited<ReturnType<typeof adminListIntegrations>>, TError = ProblemResponseResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListIntegrations>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminListIntegrations>>,
+          TError,
+          Awaited<ReturnType<typeof adminListIntegrations>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListIntegrations>>, TError> }
+export function useAdminListIntegrations<TData = Awaited<ReturnType<typeof adminListIntegrations>>, TError = ProblemResponseResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListIntegrations>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListIntegrations>>, TError> }
+export function useAdminListIntegrations<TData = Awaited<ReturnType<typeof adminListIntegrations>>, TError = ProblemResponseResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListIntegrations>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListIntegrations>>, TError> } {
+
+  const queryOptions = getAdminListIntegrationsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListIntegrations>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getAdminSaveIntegrationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/admin/integrations/${id}`
+}
+
+export const adminSaveIntegration = async (id: string,
+    saveIntegrationRequest: SaveIntegrationRequest, options?: Parameters<typeof customFetch>[1]): Promise<Integration> => {
+
+  return customFetch<Integration>(getAdminSaveIntegrationUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(saveIntegrationRequest)
+  }
+);}
+
+
+
+
+
+export const getAdminSaveIntegrationMutationKey = () => ['adminSaveIntegration'] as const;
+
+export const getAdminSaveIntegrationMutationOptions = <TError = ProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminSaveIntegration>>, TError,AdminSaveIntegrationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminSaveIntegration>>, TError,AdminSaveIntegrationMutationVariables, TContext> => {
+
+const mutationKey = getAdminSaveIntegrationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminSaveIntegration>>, AdminSaveIntegrationMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  adminSaveIntegration(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminSaveIntegrationMutationResult = NonNullable<Awaited<ReturnType<typeof adminSaveIntegration>>>
+    export type AdminSaveIntegrationMutationBody = SaveIntegrationRequest
+    export type AdminSaveIntegrationMutationError = ProblemResponseResponse
+    export type AdminSaveIntegrationMutationVariables = {id: string;data: SaveIntegrationRequest}
+
+    export const useAdminSaveIntegration = <TError = ProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminSaveIntegration>>, TError,AdminSaveIntegrationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminSaveIntegration>>,
+        TError,
+        AdminSaveIntegrationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminSaveIntegrationMutationOptions(options), queryClient);
+    }
+    export const getAdminPatchIntegrationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/admin/integrations/${id}`
+}
+
+export const adminPatchIntegration = async (id: string,
+    patchIntegrationRequest: PatchIntegrationRequest, options?: Parameters<typeof customFetch>[1]): Promise<Integration> => {
+
+  return customFetch<Integration>(getAdminPatchIntegrationUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(patchIntegrationRequest)
+  }
+);}
+
+
+
+
+
+export const getAdminPatchIntegrationMutationKey = () => ['adminPatchIntegration'] as const;
+
+export const getAdminPatchIntegrationMutationOptions = <TError = ProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminPatchIntegration>>, TError,AdminPatchIntegrationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminPatchIntegration>>, TError,AdminPatchIntegrationMutationVariables, TContext> => {
+
+const mutationKey = getAdminPatchIntegrationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminPatchIntegration>>, AdminPatchIntegrationMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  adminPatchIntegration(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminPatchIntegrationMutationResult = NonNullable<Awaited<ReturnType<typeof adminPatchIntegration>>>
+    export type AdminPatchIntegrationMutationBody = PatchIntegrationRequest
+    export type AdminPatchIntegrationMutationError = ProblemResponseResponse
+    export type AdminPatchIntegrationMutationVariables = {id: string;data: PatchIntegrationRequest}
+
+    export const useAdminPatchIntegration = <TError = ProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminPatchIntegration>>, TError,AdminPatchIntegrationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminPatchIntegration>>,
+        TError,
+        AdminPatchIntegrationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminPatchIntegrationMutationOptions(options), queryClient);
+    }
+    export const getAdminTestIntegrationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/admin/integrations/${id}/test`
+}
+
+export const adminTestIntegration = async (id: string,
+    saveIntegrationRequest: SaveIntegrationRequest, options?: Parameters<typeof customFetch>[1]): Promise<TestIntegrationResult> => {
+
+  return customFetch<TestIntegrationResult>(getAdminTestIntegrationUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(saveIntegrationRequest)
+  }
+);}
+
+
+
+
+
+export const getAdminTestIntegrationMutationKey = () => ['adminTestIntegration'] as const;
+
+export const getAdminTestIntegrationMutationOptions = <TError = ProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminTestIntegration>>, TError,AdminTestIntegrationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminTestIntegration>>, TError,AdminTestIntegrationMutationVariables, TContext> => {
+
+const mutationKey = getAdminTestIntegrationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminTestIntegration>>, AdminTestIntegrationMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  adminTestIntegration(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminTestIntegrationMutationResult = NonNullable<Awaited<ReturnType<typeof adminTestIntegration>>>
+    export type AdminTestIntegrationMutationBody = SaveIntegrationRequest
+    export type AdminTestIntegrationMutationError = ProblemResponseResponse
+    export type AdminTestIntegrationMutationVariables = {id: string;data: SaveIntegrationRequest}
+
+    export const useAdminTestIntegration = <TError = ProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminTestIntegration>>, TError,AdminTestIntegrationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminTestIntegration>>,
+        TError,
+        AdminTestIntegrationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminTestIntegrationMutationOptions(options), queryClient);
+    }
+    export const getAdminListPipelinesUrl = () => {
+
+
+
+
+  return `/api/v1/admin/pipelines`
+}
+
+export const adminListPipelines = async ( options?: Parameters<typeof customFetch>[1]): Promise<PipelineList> => {
+
+  return customFetch<PipelineList>(getAdminListPipelinesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminListPipelinesQueryKey = () => {
+    const queryKey = [
+    `/api/v1/admin/pipelines`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof adminListPipelines>>, ProblemResponseResponse>;
+    }
+
+
+export const getAdminListPipelinesQueryOptions = <TData = Awaited<ReturnType<typeof adminListPipelines>>, TError = ProblemResponseResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListPipelines>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminListPipelinesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminListPipelines>>> = ({ signal }) => adminListPipelines({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminListPipelines>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListPipelines>>, TError> }
+}
+
+export type AdminListPipelinesQueryResult = NonNullable<Awaited<ReturnType<typeof adminListPipelines>>>
+export type AdminListPipelinesQueryError = ProblemResponseResponse
+
+
+export function useAdminListPipelines<TData = Awaited<ReturnType<typeof adminListPipelines>>, TError = ProblemResponseResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListPipelines>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminListPipelines>>,
+          TError,
+          Awaited<ReturnType<typeof adminListPipelines>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListPipelines>>, TError> }
+export function useAdminListPipelines<TData = Awaited<ReturnType<typeof adminListPipelines>>, TError = ProblemResponseResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListPipelines>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminListPipelines>>,
+          TError,
+          Awaited<ReturnType<typeof adminListPipelines>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListPipelines>>, TError> }
+export function useAdminListPipelines<TData = Awaited<ReturnType<typeof adminListPipelines>>, TError = ProblemResponseResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListPipelines>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListPipelines>>, TError> }
+export function useAdminListPipelines<TData = Awaited<ReturnType<typeof adminListPipelines>>, TError = ProblemResponseResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListPipelines>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListPipelines>>, TError> } {
+
+  const queryOptions = getAdminListPipelinesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListPipelines>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getAdminCreatePipelineUrl = () => {
+
+
+
+
+  return `/api/v1/admin/pipelines`
+}
+
+export const adminCreatePipeline = async (createPipelineRequest: CreatePipelineRequest, options?: Parameters<typeof customFetch>[1]): Promise<Pipeline> => {
+
+  return customFetch<Pipeline>(getAdminCreatePipelineUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createPipelineRequest)
+  }
+);}
+
+
+
+
+
+export const getAdminCreatePipelineMutationKey = () => ['adminCreatePipeline'] as const;
+
+export const getAdminCreatePipelineMutationOptions = <TError = ProblemResponseResponse | GraphProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminCreatePipeline>>, TError,AdminCreatePipelineMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminCreatePipeline>>, TError,AdminCreatePipelineMutationVariables, TContext> => {
+
+const mutationKey = getAdminCreatePipelineMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminCreatePipeline>>, AdminCreatePipelineMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminCreatePipeline(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminCreatePipelineMutationResult = NonNullable<Awaited<ReturnType<typeof adminCreatePipeline>>>
+    export type AdminCreatePipelineMutationBody = CreatePipelineRequest
+    export type AdminCreatePipelineMutationError = ProblemResponseResponse | GraphProblemResponseResponse
+    export type AdminCreatePipelineMutationVariables = {data: CreatePipelineRequest}
+
+    export const useAdminCreatePipeline = <TError = ProblemResponseResponse | GraphProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminCreatePipeline>>, TError,AdminCreatePipelineMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminCreatePipeline>>,
+        TError,
+        AdminCreatePipelineMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminCreatePipelineMutationOptions(options), queryClient);
+    }
+    export const getAdminGetPipelineUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/admin/pipelines/${id}`
+}
+
+export const adminGetPipeline = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Pipeline> => {
+
+  return customFetch<Pipeline>(getAdminGetPipelineUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminGetPipelineQueryKey = (id: string,) => {
+    const queryKey = [
+    `/api/v1/admin/pipelines/${id}`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof adminGetPipeline>>, ProblemResponseResponse>;
+    }
+
+
+export const getAdminGetPipelineQueryOptions = <TData = Awaited<ReturnType<typeof adminGetPipeline>>, TError = ProblemResponseResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetPipeline>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminGetPipelineQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminGetPipeline>>> = ({ signal }) => adminGetPipeline(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminGetPipeline>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminGetPipeline>>, TError> }
+}
+
+export type AdminGetPipelineQueryResult = NonNullable<Awaited<ReturnType<typeof adminGetPipeline>>>
+export type AdminGetPipelineQueryError = ProblemResponseResponse
+
+
+export function useAdminGetPipeline<TData = Awaited<ReturnType<typeof adminGetPipeline>>, TError = ProblemResponseResponse>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetPipeline>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminGetPipeline>>,
+          TError,
+          Awaited<ReturnType<typeof adminGetPipeline>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminGetPipeline>>, TError> }
+export function useAdminGetPipeline<TData = Awaited<ReturnType<typeof adminGetPipeline>>, TError = ProblemResponseResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetPipeline>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminGetPipeline>>,
+          TError,
+          Awaited<ReturnType<typeof adminGetPipeline>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminGetPipeline>>, TError> }
+export function useAdminGetPipeline<TData = Awaited<ReturnType<typeof adminGetPipeline>>, TError = ProblemResponseResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetPipeline>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminGetPipeline>>, TError> }
+export function useAdminGetPipeline<TData = Awaited<ReturnType<typeof adminGetPipeline>>, TError = ProblemResponseResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminGetPipeline>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminGetPipeline>>, TError> } {
+
+  const queryOptions = getAdminGetPipelineQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminGetPipeline>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getAdminUpdatePipelineUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/admin/pipelines/${id}`
+}
+
+export const adminUpdatePipeline = async (id: string,
+    updatePipelineRequest: UpdatePipelineRequest, options?: Parameters<typeof customFetch>[1]): Promise<Pipeline> => {
+
+  return customFetch<Pipeline>(getAdminUpdatePipelineUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updatePipelineRequest)
+  }
+);}
+
+
+
+
+
+export const getAdminUpdatePipelineMutationKey = () => ['adminUpdatePipeline'] as const;
+
+export const getAdminUpdatePipelineMutationOptions = <TError = ProblemResponseResponse | GraphProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdatePipeline>>, TError,AdminUpdatePipelineMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminUpdatePipeline>>, TError,AdminUpdatePipelineMutationVariables, TContext> => {
+
+const mutationKey = getAdminUpdatePipelineMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminUpdatePipeline>>, AdminUpdatePipelineMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  adminUpdatePipeline(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminUpdatePipelineMutationResult = NonNullable<Awaited<ReturnType<typeof adminUpdatePipeline>>>
+    export type AdminUpdatePipelineMutationBody = UpdatePipelineRequest
+    export type AdminUpdatePipelineMutationError = ProblemResponseResponse | GraphProblemResponseResponse
+    export type AdminUpdatePipelineMutationVariables = {id: string;data: UpdatePipelineRequest}
+
+    export const useAdminUpdatePipeline = <TError = ProblemResponseResponse | GraphProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdatePipeline>>, TError,AdminUpdatePipelineMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminUpdatePipeline>>,
+        TError,
+        AdminUpdatePipelineMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminUpdatePipelineMutationOptions(options), queryClient);
+    }
+    export const getAdminPatchPipelineUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/admin/pipelines/${id}`
+}
+
+export const adminPatchPipeline = async (id: string,
+    patchPipelineRequest: PatchPipelineRequest, options?: Parameters<typeof customFetch>[1]): Promise<Pipeline> => {
+
+  return customFetch<Pipeline>(getAdminPatchPipelineUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(patchPipelineRequest)
+  }
+);}
+
+
+
+
+
+export const getAdminPatchPipelineMutationKey = () => ['adminPatchPipeline'] as const;
+
+export const getAdminPatchPipelineMutationOptions = <TError = ProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminPatchPipeline>>, TError,AdminPatchPipelineMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminPatchPipeline>>, TError,AdminPatchPipelineMutationVariables, TContext> => {
+
+const mutationKey = getAdminPatchPipelineMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminPatchPipeline>>, AdminPatchPipelineMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  adminPatchPipeline(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminPatchPipelineMutationResult = NonNullable<Awaited<ReturnType<typeof adminPatchPipeline>>>
+    export type AdminPatchPipelineMutationBody = PatchPipelineRequest
+    export type AdminPatchPipelineMutationError = ProblemResponseResponse
+    export type AdminPatchPipelineMutationVariables = {id: string;data: PatchPipelineRequest}
+
+    export const useAdminPatchPipeline = <TError = ProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminPatchPipeline>>, TError,AdminPatchPipelineMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminPatchPipeline>>,
+        TError,
+        AdminPatchPipelineMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminPatchPipelineMutationOptions(options), queryClient);
+    }
+    export const getAdminDeletePipelineUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/admin/pipelines/${id}`
+}
+
+export const adminDeletePipeline = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getAdminDeletePipelineUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminDeletePipelineMutationKey = () => ['adminDeletePipeline'] as const;
+
+export const getAdminDeletePipelineMutationOptions = <TError = ProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeletePipeline>>, TError,AdminDeletePipelineMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminDeletePipeline>>, TError,AdminDeletePipelineMutationVariables, TContext> => {
+
+const mutationKey = getAdminDeletePipelineMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminDeletePipeline>>, AdminDeletePipelineMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  adminDeletePipeline(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminDeletePipelineMutationResult = NonNullable<Awaited<ReturnType<typeof adminDeletePipeline>>>
+
+    export type AdminDeletePipelineMutationError = ProblemResponseResponse
+    export type AdminDeletePipelineMutationVariables = {id: string}
+
+    export const useAdminDeletePipeline = <TError = ProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeletePipeline>>, TError,AdminDeletePipelineMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminDeletePipeline>>,
+        TError,
+        AdminDeletePipelineMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminDeletePipelineMutationOptions(options), queryClient);
+    }
+    export const getAdminRunPipelineUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/admin/pipelines/${id}/run`
+}
+
+export const adminRunPipeline = async (id: string,
+    runPipelineRequest: RunPipelineRequest, options?: Parameters<typeof customFetch>[1] & { retryDelay?: number; maxRetryDelay?: number; reconnect?: boolean }): Promise<AsyncIterable<string>> => {
+
+  const { retryDelay: _sseRetryDelay, maxRetryDelay: _sseMaxRetryDelay, reconnect: _sseReconnect, ..._sseFetchOptions } = options ?? {};
+  const _sseFetch = async (url: string, init?: globalThis.RequestInit): Promise<Response> => {
+    const _sseResponse = await customFetch<Response>(url, (init ?? {}) as unknown as NonNullable<Parameters<typeof customFetch>[1]>);
+    if (
+      typeof (_sseResponse as { status?: unknown } | null)?.status !== 'number' ||
+      typeof (_sseResponse as { headers?: { get?: unknown } } | null)?.headers?.get !== 'function' ||
+      typeof (_sseResponse as { text?: unknown } | null)?.text !== 'function' ||
+      (_sseResponse as { bodyUsed?: unknown } | null)?.bodyUsed === true ||
+      (_sseResponse as { body?: { locked?: unknown } | null } | null)?.body?.locked === true
+    ) {
+      throw Object.assign(new TypeError("customFetch must resolve to the raw Response for a text/event-stream operation"), { orvalSseFatal: true });
+    }
+    return _sseResponse;
+  };
+  const _sseUrl = getAdminRunPipelineUrl(id);
+  const requestInit: { body?: unknown } & NonNullable<Parameters<typeof customFetch>[1]> = {
+    ..._sseFetchOptions,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json',Accept: 'text/event-stream' }, _sseFetchOptions?.headers),
+    body: JSON.stringify(runPipelineRequest)
+  };
+  const _sseInit = requestInit as unknown as globalThis.RequestInit;
+  const res = await _sseFetch(_sseUrl, _sseInit);
+  if (!res.ok) {
+    const errorBody = [204, 205, 304].includes(res.status) ? null : await res.text();
+    const errorMediaType = res.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase() ?? '';
+    const isJsonError = errorMediaType === 'application/json' || errorMediaType.endsWith('+json') || errorMediaType === 'application/x-ndjson' || errorMediaType === 'application/nd-json';
+    let errorData: unknown = {};
+    if (errorBody) {
+      if (isJsonError) {
+        try {
+          errorData = JSON.parse(errorBody);
+        } catch {
+          errorData = errorBody;
+        }
+      } else {
+        errorData = errorBody;
+      }
+    }
+    const err: globalThis.Error & {info?: unknown, status?: number} = new globalThis.Error();
+    err.status = res.status;
+    err.info = errorData;
+    throw err;
+  }
+  const _sseStream = createEventStream<string>(res, _sseFetch, _sseUrl, _sseInit, { retryDelay: _sseRetryDelay, maxRetryDelay: _sseMaxRetryDelay, reconnect: _sseReconnect }, undefined, undefined, 'text');
+  return _sseStream;
+}
+
+
+
+export const getAdminListPipelineRunsUrl = (id: string,
+    params?: AdminListPipelineRunsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/admin/pipelines/${id}/runs?${stringifiedParams}` : `/api/v1/admin/pipelines/${id}/runs`
+}
+
+export const adminListPipelineRuns = async (id: string,
+    params?: AdminListPipelineRunsParams, options?: Parameters<typeof customFetch>[1]): Promise<PipelineRunList> => {
+
+  return customFetch<PipelineRunList>(getAdminListPipelineRunsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminListPipelineRunsQueryKey = (id: string,
+    params?: AdminListPipelineRunsParams,) => {
+    const queryKey = [
+    `/api/v1/admin/pipelines/${id}/runs`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof adminListPipelineRuns>>, ProblemResponseResponse>;
+    }
+
+
+export const getAdminListPipelineRunsQueryOptions = <TData = Awaited<ReturnType<typeof adminListPipelineRuns>>, TError = ProblemResponseResponse>(id: string,
+    params?: AdminListPipelineRunsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListPipelineRuns>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminListPipelineRunsQueryKey(id,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminListPipelineRuns>>> = ({ signal }) => adminListPipelineRuns(id,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminListPipelineRuns>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListPipelineRuns>>, TError> }
+}
+
+export type AdminListPipelineRunsQueryResult = NonNullable<Awaited<ReturnType<typeof adminListPipelineRuns>>>
+export type AdminListPipelineRunsQueryError = ProblemResponseResponse
+
+
+export function useAdminListPipelineRuns<TData = Awaited<ReturnType<typeof adminListPipelineRuns>>, TError = ProblemResponseResponse>(
+ id: string,
+    params: undefined |  AdminListPipelineRunsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListPipelineRuns>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminListPipelineRuns>>,
+          TError,
+          Awaited<ReturnType<typeof adminListPipelineRuns>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListPipelineRuns>>, TError> }
+export function useAdminListPipelineRuns<TData = Awaited<ReturnType<typeof adminListPipelineRuns>>, TError = ProblemResponseResponse>(
+ id: string,
+    params?: AdminListPipelineRunsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListPipelineRuns>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminListPipelineRuns>>,
+          TError,
+          Awaited<ReturnType<typeof adminListPipelineRuns>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListPipelineRuns>>, TError> }
+export function useAdminListPipelineRuns<TData = Awaited<ReturnType<typeof adminListPipelineRuns>>, TError = ProblemResponseResponse>(
+ id: string,
+    params?: AdminListPipelineRunsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListPipelineRuns>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListPipelineRuns>>, TError> }
+export function useAdminListPipelineRuns<TData = Awaited<ReturnType<typeof adminListPipelineRuns>>, TError = ProblemResponseResponse>(
+ id: string,
+    params?: AdminListPipelineRunsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListPipelineRuns>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListPipelineRuns>>, TError> } {
+
+  const queryOptions = getAdminListPipelineRunsQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListPipelineRuns>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getAdminCancelPipelineRunUrl = (runId: string,) => {
+
+
+
+
+  return `/api/v1/admin/pipelines/runs/${runId}/cancel`
+}
+
+export const adminCancelPipelineRun = async (runId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getAdminCancelPipelineRunUrl(runId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminCancelPipelineRunMutationKey = () => ['adminCancelPipelineRun'] as const;
+
+export const getAdminCancelPipelineRunMutationOptions = <TError = ProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminCancelPipelineRun>>, TError,AdminCancelPipelineRunMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminCancelPipelineRun>>, TError,AdminCancelPipelineRunMutationVariables, TContext> => {
+
+const mutationKey = getAdminCancelPipelineRunMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminCancelPipelineRun>>, AdminCancelPipelineRunMutationVariables> = (props) => {
+          const {runId} = props ?? {};
+
+          return  adminCancelPipelineRun(runId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminCancelPipelineRunMutationResult = NonNullable<Awaited<ReturnType<typeof adminCancelPipelineRun>>>
+
+    export type AdminCancelPipelineRunMutationError = ProblemResponseResponse
+    export type AdminCancelPipelineRunMutationVariables = {runId: string}
+
+    export const useAdminCancelPipelineRun = <TError = ProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminCancelPipelineRun>>, TError,AdminCancelPipelineRunMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminCancelPipelineRun>>,
+        TError,
+        AdminCancelPipelineRunMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminCancelPipelineRunMutationOptions(options), queryClient);
+    }
+    export const getAdminListPipelineNodeTypesUrl = () => {
+
+
+
+
+  return `/api/v1/admin/pipeline-node-types`
+}
+
+export const adminListPipelineNodeTypes = async ( options?: Parameters<typeof customFetch>[1]): Promise<NodeTypeList> => {
+
+  return customFetch<NodeTypeList>(getAdminListPipelineNodeTypesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminListPipelineNodeTypesQueryKey = () => {
+    const queryKey = [
+    `/api/v1/admin/pipeline-node-types`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof adminListPipelineNodeTypes>>, ProblemResponseResponse>;
+    }
+
+
+export const getAdminListPipelineNodeTypesQueryOptions = <TData = Awaited<ReturnType<typeof adminListPipelineNodeTypes>>, TError = ProblemResponseResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListPipelineNodeTypes>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminListPipelineNodeTypesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminListPipelineNodeTypes>>> = ({ signal }) => adminListPipelineNodeTypes({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminListPipelineNodeTypes>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListPipelineNodeTypes>>, TError> }
+}
+
+export type AdminListPipelineNodeTypesQueryResult = NonNullable<Awaited<ReturnType<typeof adminListPipelineNodeTypes>>>
+export type AdminListPipelineNodeTypesQueryError = ProblemResponseResponse
+
+
+export function useAdminListPipelineNodeTypes<TData = Awaited<ReturnType<typeof adminListPipelineNodeTypes>>, TError = ProblemResponseResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListPipelineNodeTypes>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminListPipelineNodeTypes>>,
+          TError,
+          Awaited<ReturnType<typeof adminListPipelineNodeTypes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListPipelineNodeTypes>>, TError> }
+export function useAdminListPipelineNodeTypes<TData = Awaited<ReturnType<typeof adminListPipelineNodeTypes>>, TError = ProblemResponseResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListPipelineNodeTypes>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminListPipelineNodeTypes>>,
+          TError,
+          Awaited<ReturnType<typeof adminListPipelineNodeTypes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListPipelineNodeTypes>>, TError> }
+export function useAdminListPipelineNodeTypes<TData = Awaited<ReturnType<typeof adminListPipelineNodeTypes>>, TError = ProblemResponseResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListPipelineNodeTypes>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListPipelineNodeTypes>>, TError> }
+export function useAdminListPipelineNodeTypes<TData = Awaited<ReturnType<typeof adminListPipelineNodeTypes>>, TError = ProblemResponseResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListPipelineNodeTypes>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListPipelineNodeTypes>>, TError> } {
+
+  const queryOptions = getAdminListPipelineNodeTypesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListPipelineNodeTypes>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+

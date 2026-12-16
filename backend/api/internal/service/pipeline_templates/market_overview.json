@@ -1,2 +1,298 @@
-{"slug": "market_overview", "title": "Tổng quan phiên", "description": "Tạm thời, Task 14 điền graph thật", "enabled_for_chat": false,
- "graph": {"nodes": [{"id": "o", "type": "out_text"}], "edges": []}}
+{
+  "slug": "market_overview",
+  "title": "Tổng quan phiên",
+  "description": "Chỉ số chính, top tăng/giảm VN30 và tin thị trường mới nhất, kèm tóm tắt. Dùng khi người dùng hỏi thị trường hôm nay / phiên sáng / phiên chiều thế nào.",
+  "enabled_for_chat": true,
+  "graph": {
+    "nodes": [
+      {
+        "id": "idx_list",
+        "type": "symbol_list",
+        "config": {
+          "symbols": [
+            "VNINDEX",
+            "VN30",
+            "HNXINDEX"
+          ]
+        },
+        "position": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "id": "idx",
+        "type": "vnstock",
+        "config": {},
+        "position": {
+          "x": 260,
+          "y": 0
+        }
+      },
+      {
+        "id": "vn30_list",
+        "type": "symbol_list",
+        "config": {
+          "preset": "VN30"
+        },
+        "position": {
+          "x": 0,
+          "y": 200
+        }
+      },
+      {
+        "id": "vn30",
+        "type": "vnstock",
+        "config": {},
+        "position": {
+          "x": 260,
+          "y": 200
+        }
+      },
+      {
+        "id": "gainers",
+        "type": "sort_top",
+        "config": {
+          "column": "change_pct",
+          "desc": true,
+          "limit": 5
+        },
+        "position": {
+          "x": 520,
+          "y": 160
+        }
+      },
+      {
+        "id": "losers",
+        "type": "sort_top",
+        "config": {
+          "column": "change_pct",
+          "desc": false,
+          "limit": 5
+        },
+        "position": {
+          "x": 520,
+          "y": 260
+        }
+      },
+      {
+        "id": "news",
+        "type": "rss",
+        "config": {
+          "limit": 10
+        },
+        "position": {
+          "x": 260,
+          "y": 400
+        }
+      },
+      {
+        "id": "ai",
+        "type": "claude",
+        "config": {
+          "instructions": "Tóm tắt diễn biến phiên trong 5–7 gạch đầu dòng: chỉ số, độ rộng trong VN30, mã dẫn dắt, tin đáng chú ý. Ghi nguồn và thời điểm.",
+          "effort": "low"
+        },
+        "position": {
+          "x": 800,
+          "y": 200
+        }
+      },
+      {
+        "id": "out_idx",
+        "type": "out_table",
+        "config": {
+          "title": "Chỉ số",
+          "columns": [
+            {
+              "key": "symbol",
+              "label": "Chỉ số",
+              "type": "symbol"
+            },
+            {
+              "key": "price",
+              "label": "Điểm",
+              "type": "number"
+            },
+            {
+              "key": "change_pct",
+              "label": "%",
+              "type": "pct"
+            }
+          ]
+        },
+        "position": {
+          "x": 520,
+          "y": 0
+        }
+      },
+      {
+        "id": "out_gain",
+        "type": "out_table",
+        "config": {
+          "title": "Top tăng VN30"
+        },
+        "position": {
+          "x": 800,
+          "y": 60
+        }
+      },
+      {
+        "id": "out_loss",
+        "type": "out_table",
+        "config": {
+          "title": "Top giảm VN30"
+        },
+        "position": {
+          "x": 800,
+          "y": 340
+        }
+      },
+      {
+        "id": "out_ai",
+        "type": "out_text",
+        "config": {
+          "title": "Tóm tắt"
+        },
+        "position": {
+          "x": 1060,
+          "y": 200
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "from": {
+          "node": "idx_list",
+          "port": "symbols"
+        },
+        "to": {
+          "node": "idx",
+          "port": "symbols"
+        }
+      },
+      {
+        "id": "e2",
+        "from": {
+          "node": "vn30_list",
+          "port": "symbols"
+        },
+        "to": {
+          "node": "vn30",
+          "port": "symbols"
+        }
+      },
+      {
+        "id": "e3",
+        "from": {
+          "node": "vn30",
+          "port": "quotes"
+        },
+        "to": {
+          "node": "gainers",
+          "port": "table"
+        }
+      },
+      {
+        "id": "e4",
+        "from": {
+          "node": "vn30",
+          "port": "quotes"
+        },
+        "to": {
+          "node": "losers",
+          "port": "table"
+        }
+      },
+      {
+        "id": "e5",
+        "from": {
+          "node": "idx",
+          "port": "quotes"
+        },
+        "to": {
+          "node": "out_idx",
+          "port": "table"
+        }
+      },
+      {
+        "id": "e6",
+        "from": {
+          "node": "gainers",
+          "port": "table"
+        },
+        "to": {
+          "node": "out_gain",
+          "port": "table"
+        }
+      },
+      {
+        "id": "e7",
+        "from": {
+          "node": "losers",
+          "port": "table"
+        },
+        "to": {
+          "node": "out_loss",
+          "port": "table"
+        }
+      },
+      {
+        "id": "e8",
+        "from": {
+          "node": "idx",
+          "port": "quotes"
+        },
+        "to": {
+          "node": "ai",
+          "port": "data"
+        }
+      },
+      {
+        "id": "e9",
+        "from": {
+          "node": "gainers",
+          "port": "table"
+        },
+        "to": {
+          "node": "ai",
+          "port": "data"
+        }
+      },
+      {
+        "id": "e10",
+        "from": {
+          "node": "losers",
+          "port": "table"
+        },
+        "to": {
+          "node": "ai",
+          "port": "data"
+        }
+      },
+      {
+        "id": "e11",
+        "from": {
+          "node": "news",
+          "port": "news"
+        },
+        "to": {
+          "node": "ai",
+          "port": "data"
+        }
+      },
+      {
+        "id": "e12",
+        "from": {
+          "node": "ai",
+          "port": "text"
+        },
+        "to": {
+          "node": "out_ai",
+          "port": "text"
+        }
+      }
+    ]
+  }
+}
