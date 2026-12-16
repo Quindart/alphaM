@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 TOOL_LABELS = {"calculator": "Đang tính toán", "show_chart": "Đang vẽ biểu đồ", "show_table": "Đang dựng bảng"}
 
 
+# Strict tool schemas reject maxItems (and minItems other than 0/1); size limits live in the pydantic models below.
 def _schema(props: dict, required: list[str]) -> dict:
     return {"type": "object", "properties": props, "required": required, "additionalProperties": False}
 
@@ -28,7 +29,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
                        "người dùng cung cấp. Kết quả có source_ref để dùng cho show_chart / show_table.",
         "strict": True,
         "eager_input_streaming": True,
-        "input_schema": _schema({"items": {"type": "array", "minItems": 1, "maxItems": 50, "items": _schema(
+        "input_schema": _schema({"items": {"type": "array", "minItems": 1, "description": "Tối đa 50 biểu thức.", "items": _schema(
             {"label": {"type": "string"}, "expr": {"type": "string"}}, ["label", "expr"])}}, ["items"]),
     },
     {
@@ -42,7 +43,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
             "title": {"type": "string"},
             "source_ref": {"type": "string"},
             "x": {"type": "string"},
-            "y": {"type": "array", "minItems": 1, "maxItems": 6, "items": {"type": "string"}},
+            "y": {"type": "array", "minItems": 1, "description": "Tối đa 6 trường.", "items": {"type": "string"}},
             "unit": {"type": "string"},
         }, ["kind", "title", "source_ref", "x", "y"]),
     },
@@ -54,7 +55,7 @@ TOOL_DEFS: list[dict[str, Any]] = [
         "input_schema": _schema({
             "title": {"type": "string"},
             "source_ref": {"type": "string"},
-            "columns": {"type": "array", "minItems": 1, "maxItems": 12, "items": _schema({
+            "columns": {"type": "array", "minItems": 1, "description": "Tối đa 12 cột.", "items": _schema({
                 "key": {"type": "string"},
                 "label": {"type": "string"},
                 "type": {"type": "string", "enum": ["text", "number", "pct", "price", "symbol"]},
