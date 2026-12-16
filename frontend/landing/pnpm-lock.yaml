@@ -11,6 +11,9 @@ importers:
       '@fontsource/poppins':
         specifier: 5.3.1
         version: 5.3.1
+      '@fontsource/roboto-mono':
+        specifier: 5.3.1
+        version: 5.3.1
       astro:
         specifier: 7.5.1
         version: 7.5.1(yaml@2.9.1)
@@ -221,6 +224,9 @@ packages:
 
   '@fontsource/poppins@5.3.1':
     resolution: {integrity: sha512-sH7ktN6Hs8VatX6SgvQCVDXk3HonZZNMPhjJT3PaY/4qhzDWKDcqydQG/550sqbjiSLrEqHTsr0EnAT+zcgq/A==}
+
+  '@fontsource/roboto-mono@5.3.1':
+    resolution: {integrity: sha512-yjxz2b7hK2UgC+cL2GTslEH5lQwSiG9kjryGvUek1lySCq/3Z04k4CqDeho0CAEo/v9zGDXK7HFZ/F3tt47HsA==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -1476,6 +1482,8 @@ snapshots:
     optional: true
 
   '@fontsource/poppins@5.3.1': {}
+
+  '@fontsource/roboto-mono@5.3.1': {}
 
   '@img/colour@1.1.0':
     optional: true
