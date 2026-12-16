@@ -15,9 +15,3 @@ func (s *Server) ChatSendMessage(context.Context, gen.ChatSendMessageRequestObje
 func (s *Server) ChatCancel(context.Context, gen.ChatCancelRequestObject) (gen.ChatCancelResponseObject, error) {
 	return nil, errNotYet
 }
-func (s *Server) ChatUploadAttachment(context.Context, gen.ChatUploadAttachmentRequestObject) (gen.ChatUploadAttachmentResponseObject, error) {
-	return nil, errNotYet
-}
-func (s *Server) ChatGetAttachment(context.Context, gen.ChatGetAttachmentRequestObject) (gen.ChatGetAttachmentResponseObject, error) {
-	return nil, errNotYet
-}
