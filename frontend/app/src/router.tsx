@@ -6,6 +6,8 @@ import { ProfilePage } from "@/features/profile/profile-page";
 import { UsersPage } from "@/features/admin/users-page";
 import { AuditPage } from "@/features/admin/audit-page";
 import { SseDemoPage } from "@/features/system/sse-demo-page";
+import { ChatPage } from "@/features/chat/layout/chat-page";
+import { LLMKeysPage } from "@/features/admin/llm-keys/llm-keys-page";
 
 const root = createRootRoute();
 const login = createRoute({ getParentRoute: () => root, path: "/login", component: LoginPage });
@@ -15,10 +17,14 @@ const users = createRoute({ getParentRoute: () => shell, path: "/admin/users",
   component: () => <RequireRole role="admin"><UsersPage /></RequireRole> });
 const audit = createRoute({ getParentRoute: () => shell, path: "/admin/audit",
   component: () => <RequireRole role="admin"><AuditPage /></RequireRole> });
+const chat = createRoute({ getParentRoute: () => shell, path: "/chat", component: ChatPage,
+  validateSearch: (s: Record<string, unknown>): { c?: string } => (typeof s.c === "string" && s.c ? { c: s.c } : {}) });
+const llmKeys = createRoute({ getParentRoute: () => shell, path: "/admin/integrations/anthropic",
+  component: () => <RequireRole role="admin"><LLMKeysPage /></RequireRole> });
 const sse = createRoute({ getParentRoute: () => shell, path: "/system/sse-demo", component: SseDemoPage });
 
 export const router = createRouter({
-  routeTree: root.addChildren([login, shell.addChildren([profile, users, audit, sse])]),
+  routeTree: root.addChildren([login, shell.addChildren([profile, chat, users, audit, llmKeys, sse])]),
   basepath: "/app",
 });
 
