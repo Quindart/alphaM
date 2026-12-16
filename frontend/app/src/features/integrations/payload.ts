@@ -1,5 +1,5 @@
 export type SecretField = { key: string; label: string; type: string; required: boolean; options?: string[] };
-export type SecretEdit = "keep" | "clear" | string;
+export type SecretEdit = { kind: "keep" } | { kind: "clear" } | { kind: "set"; value: string };
 
 /** Mirrors the API contract (spec §9a): "" keeps a stored secret, null deletes it, a string sets it. */
 export function buildSavePayload(fields: SecretField[], form: Record<string, unknown>, secretEdits: Record<string, SecretEdit>, enabled?: boolean) {
@@ -7,10 +7,10 @@ export function buildSavePayload(fields: SecretField[], form: Record<string, unk
   const secrets: Record<string, string | null> = {};
   for (const f of fields) {
     if (f.type === "secret" || f.type === "secret_multiline") {
-      const edit = secretEdits[f.key] ?? "keep";
-      if (edit === "keep") secrets[f.key] = "";
-      else if (edit === "clear") secrets[f.key] = null;
-      else secrets[f.key] = edit.trim();
+      const edit: SecretEdit = secretEdits[f.key] ?? { kind: "keep" };
+      if (edit.kind === "keep") secrets[f.key] = "";
+      else if (edit.kind === "clear") secrets[f.key] = null;
+      else secrets[f.key] = edit.value.trim();
       continue;
     }
     const raw = form[f.key];

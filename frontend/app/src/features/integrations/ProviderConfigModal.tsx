@@ -54,7 +54,7 @@ function ModalBody({ provider, onClose }: { provider: Integration; onClose: () =
     const edits: Record<string, SecretEdit> = {};
     for (const f of provider.fields.filter(isSecret)) {
       const m = modes[f.key] ?? "keep";
-      edits[f.key] = m === "change" ? (typed[f.key] ?? "") : m;
+      edits[f.key] = m === "change" ? { kind: "set", value: typed[f.key] ?? "" } : { kind: m };
     }
     return buildSavePayload(provider.fields, form, edits, enabled);
   };

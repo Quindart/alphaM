@@ -8,9 +8,14 @@ const fields: SecretField[] = [
 ];
 
 it("keeps untouched secrets, clears on request, sets trimmed new values and drops blank plain fields", () => {
-  const p = buildSavePayload(fields, { account: "  0001 ", source: "KBS" }, { api_key: "keep" }, true);
+  const p = buildSavePayload(fields, { account: "  0001 ", source: "KBS" }, { api_key: { kind: "keep" } }, true);
   expect(p).toEqual({ config: { account: "0001", source: "KBS" }, secrets: { api_key: "" }, enabled: true });
-  expect(buildSavePayload(fields, {}, { api_key: "clear" }).secrets).toEqual({ api_key: null });
-  expect(buildSavePayload(fields, {}, { api_key: "  NEWKEY  " }).secrets).toEqual({ api_key: "NEWKEY" });
+  expect(buildSavePayload(fields, {}, { api_key: { kind: "clear" } }).secrets).toEqual({ api_key: null });
+  expect(buildSavePayload(fields, {}, { api_key: { kind: "set", value: "  NEWKEY  " } }).secrets).toEqual({ api_key: "NEWKEY" });
   expect(buildSavePayload(fields, { account: "   " }, {}).config).toEqual({});
+});
+
+it("treats a typed value of \"clear\" or \"keep\" as a real secret, not a command", () => {
+  expect(buildSavePayload(fields, {}, { api_key: { kind: "set", value: "clear" } }).secrets).toEqual({ api_key: "clear" });
+  expect(buildSavePayload(fields, {}, { api_key: { kind: "set", value: "keep" } }).secrets).toEqual({ api_key: "keep" });
 });
