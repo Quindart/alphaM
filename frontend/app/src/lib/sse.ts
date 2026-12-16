@@ -19,8 +19,13 @@ function dispatch(raw: string, onEvent: (e: SSEEvent) => void) {
   onEvent({ event, data: parsed });
 }
 
-export async function streamSSE(url: string, onEvent: (e: SSEEvent) => void, signal?: AbortSignal): Promise<void> {
-  const res = await fetch(url, { credentials: "include", headers: { Accept: "text/event-stream" }, signal });
+/** Optional request overrides, e.g. `{ method: "POST", body: JSON.stringify(...) }` (JSON content type is set for string bodies). */
+export type SSEInit = { method?: string; body?: string };
+
+export async function streamSSE(url: string, onEvent: (e: SSEEvent) => void, signal?: AbortSignal, init?: SSEInit): Promise<void> {
+  const headers: Record<string, string> = { Accept: "text/event-stream" };
+  if (typeof init?.body === "string") headers["Content-Type"] = "application/json";
+  const res = await fetch(url, { credentials: "include", method: init?.method ?? "GET", body: init?.body, headers, signal });
   if (!res.ok) throw await apiErrorFromResponse(res);
   if (!res.body) throw new Error("SSE response has no body");
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();

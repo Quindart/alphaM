@@ -22,3 +22,22 @@ sql:
           core_user_role_user: UserRoleUser
           core_user_status_active: UserStatusActive
           core_user_status_disabled: UserStatusDisabled
+          core_llm_key: LLMKey
+          core_llm_keys: LLMKey
+          core_llm_key_status: LLMKeyStatus
+          core_llm_key_status_untested: LLMKeyStatusUntested
+          core_llm_key_status_ok: LLMKeyStatusOk
+          core_llm_key_status_cooldown: LLMKeyStatusCooldown
+          core_llm_key_status_quota_exhausted: LLMKeyStatusQuotaExhausted
+          core_llm_key_status_invalid: LLMKeyStatusInvalid
+          core_llm_usage: LLMUsage
+          core_conversation: Conversation
+          core_conversations: Conversation
+          core_message: Message
+          core_messages: Message
+          core_message_role: MessageRole
+          core_message_role_user: MessageRoleUser
+          core_message_role_assistant: MessageRoleAssistant
+          core_message_feedback: MessageFeedback
+          core_chat_attachment: ChatAttachment
+          core_chat_attachments: ChatAttachment

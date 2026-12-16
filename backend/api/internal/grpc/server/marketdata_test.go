@@ -10,7 +10,7 @@ import (
 )
 
 func TestPing(t *testing.T) {
-	srv, lis, err := Serve("127.0.0.1:0")
+	srv, lis, err := Serve("127.0.0.1:0", Deps{})
 	if err != nil {
 		t.Fatal(err)
 	}

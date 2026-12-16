@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"github.com/alpham/api/internal/chat"
 	"log"
 	"net"
 	"net/http"
@@ -14,9 +15,11 @@ import (
 	"github.com/alpham/api/internal/auth"
 	"github.com/alpham/api/internal/config"
 	"github.com/alpham/api/internal/grpc/client"
+	alphamv1 "github.com/alpham/api/internal/grpc/gen/alpham/v1"
 	grpcserver "github.com/alpham/api/internal/grpc/server"
 	"github.com/alpham/api/internal/handler"
 	"github.com/alpham/api/internal/repository"
+	"github.com/alpham/api/internal/secrets"
 	"github.com/alpham/api/internal/service"
 	"github.com/alpham/api/pkg/logger"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -67,6 +70,13 @@ func main() {
 		RedirectURL: cfg.GoogleRedirectURL, Endpoint: google.Endpoint, Scopes: []string{"openid", "email", "profile"}}
 	repo := repository.New(pool)
 	store := auth.NewStore(rdb, cfg.SessionTTL, cfg.SessionMaxAge)
+	var box *secrets.Box
+	if cfg.MasterKey != "" {
+		if box, err = secrets.NewBox(cfg.MasterKey); err != nil {
+			log.Fatal(err)
+		}
+	}
+	keys := &service.LLMKeys{Repo: repo, Box: box, Redis: rdb}
 	conn, analysis, err := client.DialAnalysis(cfg.AnalysisGRPCAddr)
 	if err != nil {
 		log.Fatal(err)
@@ -74,6 +84,7 @@ func main() {
 	srv := &handler.Server{
 		Analysis: analysis, Cfg: cfg, Repo: repo, Sessions: store, Google: auth.NewGoogle(oc, verifier, rdb),
 		AuthSvc: &service.Auth{Repo: repo, Sessions: store, AdminEmails: cfg.AdminEmails}, Log: lg,
+		Keys: keys, Chat: alphamv1.NewChatServiceClient(conn), Streams: chat.NewRegistry(),
 	}
 	httpSrv := &http.Server{Addr: cfg.HTTPAddr, Handler: handler.NewRouter(srv),
 		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 120 * time.Second}
@@ -81,7 +92,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	gsrv := grpcserver.New()
+	gsrv := grpcserver.New(grpcserver.Deps{Keys: keys, InternalToken: cfg.InternalGRPCToken})
 	errCh := make(chan error, 2)
 	go func() {
 		lg.Info("grpc listening", "addr", cfg.GRPCAddr)

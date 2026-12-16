@@ -1,0 +1,72 @@
+Conversation:
+  type: object
+  required: [id, title, archived, created_at, updated_at]
+  properties:
+    id: { type: string, format: uuid }
+    title: { type: string }
+    archived: { type: boolean }
+    created_at: { type: string, format: date-time }
+    updated_at: { type: string, format: date-time }
+ConversationPage:
+  type: object
+  required: [items]
+  properties:
+    items: { type: array, items: { $ref: '#/Conversation' } }
+    next_cursor: { type: string }
+CreateConversationRequest:
+  type: object
+  properties:
+    title: { type: string, maxLength: 120 }
+UpdateConversationRequest:
+  type: object
+  properties:
+    title: { type: string, minLength: 1, maxLength: 120 }
+    archived: { type: boolean }
+ChatMessage:
+  type: object
+  required: [id, seq, role, parts, model, interrupted, created_at]
+  properties:
+    id: { type: string, format: uuid }
+    seq: { type: integer, format: int32 }
+    role: { type: string, enum: [user, assistant] }
+    parts: { type: array, items: { type: object, additionalProperties: true } }
+    model: { type: string }
+    interrupted: { type: boolean }
+    created_at: { type: string, format: date-time }
+MessagePage:
+  type: object
+  required: [items]
+  properties:
+    items: { type: array, items: { $ref: '#/ChatMessage' } }
+    next_cursor: { type: string }
+SendMessageRequest:
+  type: object
+  required: [text]
+  properties:
+    text: { type: string, maxLength: 8000 }
+    attachment_ids: { type: array, maxItems: 5, items: { type: string, format: uuid } }
+    effort: { type: string, enum: [low, medium] }
+ForkRequest:
+  type: object
+  required: [before_message_id]
+  properties:
+    before_message_id: { type: string, format: uuid }
+FeedbackRequest:
+  type: object
+  required: [rating]
+  properties:
+    rating: { type: integer, enum: [-1, 1] }
+    comment: { type: string, maxLength: 1000 }
+Attachment:
+  type: object
+  required: [id, name, mime, size]
+  properties:
+    id: { type: string, format: uuid }
+    name: { type: string }
+    mime: { type: string }
+    size: { type: integer, format: int64 }
+UploadAttachmentRequest:
+  type: object
+  required: [file]
+  properties:
+    file: { type: string, format: binary }

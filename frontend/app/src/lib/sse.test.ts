@@ -89,4 +89,16 @@ describe("streamSSE", () => {
     expect(err.problem.code).toBe("unauthenticated");
     expect(spy).toHaveBeenCalledOnce();
   });
+
+  it("sends a JSON POST body when init is given", async () => {
+    let got: { method: string; ct: string | null; body: unknown } | undefined;
+    server.use(http.post(URL, async ({ request }) => {
+      got = { method: request.method, ct: request.headers.get("Content-Type"), body: await request.json() };
+      return new HttpResponse('event: done\ndata: {}\n\n', { headers: { "Content-Type": "text/event-stream" } });
+    }));
+    const events: SSEEvent[] = [];
+    await streamSSE(URL, (e) => events.push(e), undefined, { method: "POST", body: JSON.stringify({ text: "hi" }) });
+    expect(got).toEqual({ method: "POST", ct: "application/json", body: { text: "hi" } });
+    expect(events).toEqual([{ event: "done", data: {} }]);
+  });
 });

@@ -1,0 +1,76 @@
+keys:
+  get:
+    operationId: adminListLLMKeys
+    tags: [admin]
+    responses:
+      '200': { description: Keys, content: { application/json: { schema: { $ref: ../schemas/llmkey.yml#/LLMKeyList } } } }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '503': { $ref: ../schemas/common.yml#/ProblemResponse }
+  post:
+    operationId: adminCreateLLMKeys
+    tags: [admin]
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: ../schemas/llmkey.yml#/CreateLLMKeysRequest } } }
+    responses:
+      '201': { description: Created, content: { application/json: { schema: { $ref: ../schemas/llmkey.yml#/LLMKeyList } } } }
+      '400': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '503': { $ref: ../schemas/common.yml#/ProblemResponse }
+key:
+  patch:
+    operationId: adminUpdateLLMKey
+    tags: [admin]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: ../schemas/llmkey.yml#/UpdateLLMKeyRequest } } }
+    responses:
+      '200': { description: Updated, content: { application/json: { schema: { $ref: ../schemas/llmkey.yml#/LLMKey } } } }
+      '400': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '503': { $ref: ../schemas/common.yml#/ProblemResponse }
+  delete:
+    operationId: adminDeleteLLMKey
+    tags: [admin]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    responses:
+      '204': { description: Deleted }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '503': { $ref: ../schemas/common.yml#/ProblemResponse }
+order:
+  put:
+    operationId: adminReorderLLMKeys
+    tags: [admin]
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: ../schemas/llmkey.yml#/ReorderLLMKeysRequest } } }
+    responses:
+      '204': { description: Reordered }
+      '400': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '503': { $ref: ../schemas/common.yml#/ProblemResponse }
+test:
+  post:
+    operationId: adminTestLLMKey
+    tags: [admin]
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: ../schemas/llmkey.yml#/TestLLMKeyRequest } } }
+    responses:
+      '200': { description: Result, content: { application/json: { schema: { $ref: ../schemas/llmkey.yml#/TestLLMKeyResult } } } }
+      '400': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '502': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '503': { $ref: ../schemas/common.yml#/ProblemResponse }

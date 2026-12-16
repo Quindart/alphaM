@@ -1,9 +1,12 @@
 package handler
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"github.com/alpham/api/internal/chat"
 	"io"
 	"log/slog"
 	"net/http"
@@ -20,10 +23,12 @@ import (
 	"github.com/alpham/api/internal/httpx"
 	"github.com/alpham/api/internal/middleware"
 	"github.com/alpham/api/internal/repository"
+	"github.com/alpham/api/internal/secrets"
 	"github.com/alpham/api/internal/service"
 	"github.com/alpham/api/internal/testutil"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/redis/go-redis/v9"
 	"golang.org/x/oauth2"
 )
@@ -60,12 +65,19 @@ func newEnv(t *testing.T) env {
 	cfg := &config.Config{Env: "dev", AllowedOrigins: []string{"http://localhost"}, AdminEmails: map[string]bool{"boss@x.com": true},
 		SessionTTL: 30 * 24 * time.Hour, SessionMaxAge: 90 * 24 * time.Hour}
 	repo := repository.New(testutil.NewPostgres(t))
+	box, err := secrets.NewBox(base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{9}, 32)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.UploadsDir = t.TempDir()
 	store := auth.NewStore(rdb, cfg.SessionTTL, cfg.SessionMaxAge)
 	s := &Server{
 		Cfg: cfg, Repo: repo, Sessions: store,
 		Google:  auth.NewGoogle(fakeEx{cfg: &oauth2.Config{Endpoint: oauth2.Endpoint{AuthURL: "https://accounts.google.com/auth"}}}, fakeV{}, rdb),
 		AuthSvc: &service.Auth{Repo: repo, Sessions: store, AdminEmails: cfg.AdminEmails},
 		Log:     slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Keys:    &service.LLMKeys{Repo: repo, Box: box, Redis: rdb},
+		Streams: chat.NewRegistry(),
 	}
 	return env{mr: mr, r: NewRouter(s), s: s}
 }
@@ -369,3 +381,17 @@ func TestCallbackEmailConflict(t *testing.T) {
 		t.Fatalf("conflict: %d %s", w.Code, w.Body)
 	}
 }
+
+// cookies remembered by name so helpers can call as a user.
+var sessionsByName = map[*Server]map[string]*http.Cookie{}
+
+func (e env) remember(name string, c *http.Cookie) {
+	if sessionsByName[e.s] == nil {
+		sessionsByName[e.s] = map[string]*http.Cookie{}
+	}
+	sessionsByName[e.s][name] = c
+}
+
+func (e env) cookieFor(name string) *http.Cookie { return sessionsByName[e.s][name] }
+
+func uuidOf(id pgtype.UUID) string { return uuid.UUID(id.Bytes).String() }

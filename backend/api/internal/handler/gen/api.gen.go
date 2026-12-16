@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 	"path"
@@ -40,6 +41,47 @@ const (
 	AdminUpdateUserRequestStatusDisabled AdminUpdateUserRequestStatus = "disabled"
 )
 
+// Defines values for ChatMessageRole.
+const (
+	ChatMessageRoleAssistant ChatMessageRole = "assistant"
+	ChatMessageRoleUser      ChatMessageRole = "user"
+)
+
+// Defines values for FeedbackRequestRating.
+const (
+	Minus1 FeedbackRequestRating = -1
+	N1     FeedbackRequestRating = 1
+)
+
+// Defines values for LLMKeyProvider.
+const (
+	Anthropic LLMKeyProvider = "anthropic"
+)
+
+// Defines values for LLMKeyStatus.
+const (
+	LLMKeyStatusCooldown       LLMKeyStatus = "cooldown"
+	LLMKeyStatusInvalid        LLMKeyStatus = "invalid"
+	LLMKeyStatusOk             LLMKeyStatus = "ok"
+	LLMKeyStatusQuotaExhausted LLMKeyStatus = "quota_exhausted"
+	LLMKeyStatusUntested       LLMKeyStatus = "untested"
+)
+
+// Defines values for SendMessageRequestEffort.
+const (
+	Low    SendMessageRequestEffort = "low"
+	Medium SendMessageRequestEffort = "medium"
+)
+
+// Defines values for TestLLMKeyResultStatus.
+const (
+	TestLLMKeyResultStatusCooldown       TestLLMKeyResultStatus = "cooldown"
+	TestLLMKeyResultStatusError          TestLLMKeyResultStatus = "error"
+	TestLLMKeyResultStatusInvalid        TestLLMKeyResultStatus = "invalid"
+	TestLLMKeyResultStatusOk             TestLLMKeyResultStatus = "ok"
+	TestLLMKeyResultStatusQuotaExhausted TestLLMKeyResultStatus = "quota_exhausted"
+)
+
 // Defines values for UserRole.
 const (
 	UserRoleAdmin UserRole = "admin"
@@ -64,6 +106,14 @@ type AdminUpdateUserRequestRole string
 // AdminUpdateUserRequestStatus defines model for AdminUpdateUserRequest.Status.
 type AdminUpdateUserRequestStatus string
 
+// Attachment defines model for Attachment.
+type Attachment struct {
+	Id   openapi_types.UUID `json:"id"`
+	Mime string             `json:"mime"`
+	Name string             `json:"name"`
+	Size int64              `json:"size"`
+}
+
 // AuditLog defines model for AuditLog.
 type AuditLog struct {
 	Action    string                 `json:"action"`
@@ -81,6 +131,99 @@ type AuditLogPage struct {
 	NextCursor *string    `json:"next_cursor,omitempty"`
 }
 
+// ChatMessage defines model for ChatMessage.
+type ChatMessage struct {
+	CreatedAt   time.Time                `json:"created_at"`
+	Id          openapi_types.UUID       `json:"id"`
+	Interrupted bool                     `json:"interrupted"`
+	Model       string                   `json:"model"`
+	Parts       []map[string]interface{} `json:"parts"`
+	Role        ChatMessageRole          `json:"role"`
+	Seq         int32                    `json:"seq"`
+}
+
+// ChatMessageRole defines model for ChatMessage.Role.
+type ChatMessageRole string
+
+// Conversation defines model for Conversation.
+type Conversation struct {
+	Archived  bool               `json:"archived"`
+	CreatedAt time.Time          `json:"created_at"`
+	Id        openapi_types.UUID `json:"id"`
+	Title     string             `json:"title"`
+	UpdatedAt time.Time          `json:"updated_at"`
+}
+
+// ConversationPage defines model for ConversationPage.
+type ConversationPage struct {
+	Items      []Conversation `json:"items"`
+	NextCursor *string        `json:"next_cursor,omitempty"`
+}
+
+// CreateConversationRequest defines model for CreateConversationRequest.
+type CreateConversationRequest struct {
+	Title *string `json:"title,omitempty"`
+}
+
+// CreateLLMKeysRequest defines model for CreateLLMKeysRequest.
+type CreateLLMKeysRequest struct {
+	Keys []NewLLMKey `json:"keys"`
+}
+
+// FeedbackRequest defines model for FeedbackRequest.
+type FeedbackRequest struct {
+	Comment *string               `json:"comment,omitempty"`
+	Rating  FeedbackRequestRating `json:"rating"`
+}
+
+// FeedbackRequestRating defines model for FeedbackRequest.Rating.
+type FeedbackRequestRating int
+
+// ForkRequest defines model for ForkRequest.
+type ForkRequest struct {
+	BeforeMessageId openapi_types.UUID `json:"before_message_id"`
+}
+
+// LLMKey defines model for LLMKey.
+type LLMKey struct {
+	CooldownUntil *time.Time         `json:"cooldown_until"`
+	CreatedAt     time.Time          `json:"created_at"`
+	Enabled       bool               `json:"enabled"`
+	Id            openapi_types.UUID `json:"id"`
+	Label         string             `json:"label"`
+	Last4         string             `json:"last4"`
+	LastError     string             `json:"last_error"`
+	LastUsedAt    *time.Time         `json:"last_used_at"`
+	Priority      int32              `json:"priority"`
+	Provider      LLMKeyProvider     `json:"provider"`
+	RequestsToday int64              `json:"requests_today"`
+	Status        LLMKeyStatus       `json:"status"`
+	TokensToday   int64              `json:"tokens_today"`
+}
+
+// LLMKeyProvider defines model for LLMKey.Provider.
+type LLMKeyProvider string
+
+// LLMKeyStatus defines model for LLMKey.Status.
+type LLMKeyStatus string
+
+// LLMKeyList defines model for LLMKeyList.
+type LLMKeyList struct {
+	Items []LLMKey `json:"items"`
+}
+
+// MessagePage defines model for MessagePage.
+type MessagePage struct {
+	Items      []ChatMessage `json:"items"`
+	NextCursor *string       `json:"next_cursor,omitempty"`
+}
+
+// NewLLMKey defines model for NewLLMKey.
+type NewLLMKey struct {
+	Key   string  `json:"key"`
+	Label *string `json:"label,omitempty"`
+}
+
 // PingResult defines model for PingResult.
 type PingResult struct {
 	Message    string    `json:"message"`
@@ -96,6 +239,54 @@ type Problem struct {
 	Status    int     `json:"status"`
 	Title     string  `json:"title"`
 	Type      string  `json:"type"`
+}
+
+// ReorderLLMKeysRequest defines model for ReorderLLMKeysRequest.
+type ReorderLLMKeysRequest struct {
+	Ids []openapi_types.UUID `json:"ids"`
+}
+
+// SendMessageRequest defines model for SendMessageRequest.
+type SendMessageRequest struct {
+	AttachmentIds *[]openapi_types.UUID     `json:"attachment_ids,omitempty"`
+	Effort        *SendMessageRequestEffort `json:"effort,omitempty"`
+	Text          string                    `json:"text"`
+}
+
+// SendMessageRequestEffort defines model for SendMessageRequest.Effort.
+type SendMessageRequestEffort string
+
+// TestLLMKeyRequest defines model for TestLLMKeyRequest.
+type TestLLMKeyRequest struct {
+	Id  *openapi_types.UUID `json:"id,omitempty"`
+	Key *string             `json:"key,omitempty"`
+}
+
+// TestLLMKeyResult defines model for TestLLMKeyResult.
+type TestLLMKeyResult struct {
+	Error  *string                `json:"error,omitempty"`
+	Ok     bool                   `json:"ok"`
+	Status TestLLMKeyResultStatus `json:"status"`
+}
+
+// TestLLMKeyResultStatus defines model for TestLLMKeyResult.Status.
+type TestLLMKeyResultStatus string
+
+// UpdateConversationRequest defines model for UpdateConversationRequest.
+type UpdateConversationRequest struct {
+	Archived *bool   `json:"archived,omitempty"`
+	Title    *string `json:"title,omitempty"`
+}
+
+// UpdateLLMKeyRequest defines model for UpdateLLMKeyRequest.
+type UpdateLLMKeyRequest struct {
+	Enabled *bool   `json:"enabled,omitempty"`
+	Label   *string `json:"label,omitempty"`
+}
+
+// UploadAttachmentRequest defines model for UploadAttachmentRequest.
+type UploadAttachmentRequest struct {
+	File openapi_types.File `json:"file"`
 }
 
 // User defines model for User.
@@ -154,19 +345,81 @@ type AuthGoogleLoginParams struct {
 	RedirectTo *string `form:"redirect_to,omitempty" json:"redirect_to,omitempty"`
 }
 
+// ChatListConversationsParams defines parameters for ChatListConversations.
+type ChatListConversationsParams struct {
+	Cursor   *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit    *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Archived *bool   `form:"archived,omitempty" json:"archived,omitempty"`
+	Q        *string `form:"q,omitempty" json:"q,omitempty"`
+}
+
+// ChatListMessagesParams defines parameters for ChatListMessages.
+type ChatListMessagesParams struct {
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ChatDemoStreamParams defines parameters for ChatDemoStream.
 type ChatDemoStreamParams struct {
 	Prompt *string `form:"prompt,omitempty" json:"prompt,omitempty"`
 }
 
+// AdminCreateLLMKeysJSONRequestBody defines body for AdminCreateLLMKeys for application/json ContentType.
+type AdminCreateLLMKeysJSONRequestBody = CreateLLMKeysRequest
+
+// AdminReorderLLMKeysJSONRequestBody defines body for AdminReorderLLMKeys for application/json ContentType.
+type AdminReorderLLMKeysJSONRequestBody = ReorderLLMKeysRequest
+
+// AdminTestLLMKeyJSONRequestBody defines body for AdminTestLLMKey for application/json ContentType.
+type AdminTestLLMKeyJSONRequestBody = TestLLMKeyRequest
+
+// AdminUpdateLLMKeyJSONRequestBody defines body for AdminUpdateLLMKey for application/json ContentType.
+type AdminUpdateLLMKeyJSONRequestBody = UpdateLLMKeyRequest
+
 // AdminUpdateUserJSONRequestBody defines body for AdminUpdateUser for application/json ContentType.
 type AdminUpdateUserJSONRequestBody = AdminUpdateUserRequest
+
+// ChatUploadAttachmentMultipartRequestBody defines body for ChatUploadAttachment for multipart/form-data ContentType.
+type ChatUploadAttachmentMultipartRequestBody = UploadAttachmentRequest
+
+// ChatCreateConversationJSONRequestBody defines body for ChatCreateConversation for application/json ContentType.
+type ChatCreateConversationJSONRequestBody = CreateConversationRequest
+
+// ChatUpdateConversationJSONRequestBody defines body for ChatUpdateConversation for application/json ContentType.
+type ChatUpdateConversationJSONRequestBody = UpdateConversationRequest
+
+// ChatForkConversationJSONRequestBody defines body for ChatForkConversation for application/json ContentType.
+type ChatForkConversationJSONRequestBody = ForkRequest
+
+// ChatSendMessageJSONRequestBody defines body for ChatSendMessage for application/json ContentType.
+type ChatSendMessageJSONRequestBody = SendMessageRequest
+
+// ChatMessageFeedbackJSONRequestBody defines body for ChatMessageFeedback for application/json ContentType.
+type ChatMessageFeedbackJSONRequestBody = FeedbackRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
 	// (GET /admin/audit-logs)
 	AdminListAuditLogs(c *gin.Context, params AdminListAuditLogsParams)
+
+	// (GET /admin/llm-keys)
+	AdminListLLMKeys(c *gin.Context)
+
+	// (POST /admin/llm-keys)
+	AdminCreateLLMKeys(c *gin.Context)
+
+	// (PUT /admin/llm-keys/order)
+	AdminReorderLLMKeys(c *gin.Context)
+
+	// (POST /admin/llm-keys/test)
+	AdminTestLLMKey(c *gin.Context)
+
+	// (DELETE /admin/llm-keys/{id})
+	AdminDeleteLLMKey(c *gin.Context, id openapi_types.UUID)
+
+	// (PATCH /admin/llm-keys/{id})
+	AdminUpdateLLMKey(c *gin.Context, id openapi_types.UUID)
 
 	// (GET /admin/users)
 	AdminListUsers(c *gin.Context, params AdminListUsersParams)
@@ -186,8 +439,44 @@ type ServerInterface interface {
 	// (POST /auth/logout-all)
 	AuthLogoutAll(c *gin.Context)
 
+	// (POST /chat/attachments)
+	ChatUploadAttachment(c *gin.Context)
+
+	// (GET /chat/attachments/{id})
+	ChatGetAttachment(c *gin.Context, id openapi_types.UUID)
+
+	// (GET /chat/conversations)
+	ChatListConversations(c *gin.Context, params ChatListConversationsParams)
+
+	// (POST /chat/conversations)
+	ChatCreateConversation(c *gin.Context)
+
+	// (DELETE /chat/conversations/{id})
+	ChatDeleteConversation(c *gin.Context, id openapi_types.UUID)
+
+	// (GET /chat/conversations/{id})
+	ChatGetConversation(c *gin.Context, id openapi_types.UUID)
+
+	// (PATCH /chat/conversations/{id})
+	ChatUpdateConversation(c *gin.Context, id openapi_types.UUID)
+
+	// (POST /chat/conversations/{id}/cancel)
+	ChatCancel(c *gin.Context, id openapi_types.UUID)
+
+	// (POST /chat/conversations/{id}/fork)
+	ChatForkConversation(c *gin.Context, id openapi_types.UUID)
+
+	// (GET /chat/conversations/{id}/messages)
+	ChatListMessages(c *gin.Context, id openapi_types.UUID, params ChatListMessagesParams)
+
+	// (POST /chat/conversations/{id}/messages)
+	ChatSendMessage(c *gin.Context, id openapi_types.UUID)
+
 	// (GET /chat/demo/stream)
 	ChatDemoStream(c *gin.Context, params ChatDemoStreamParams)
+
+	// (POST /chat/messages/{id}/feedback)
+	ChatMessageFeedback(c *gin.Context, id openapi_types.UUID)
 
 	// (GET /me)
 	GetMe(c *gin.Context)
@@ -239,6 +528,118 @@ func (siw *ServerInterfaceWrapper) AdminListAuditLogs(c *gin.Context) {
 	}
 
 	siw.Handler.AdminListAuditLogs(c, params)
+}
+
+// AdminListLLMKeys operation middleware
+func (siw *ServerInterfaceWrapper) AdminListLLMKeys(c *gin.Context) {
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminListLLMKeys(c)
+}
+
+// AdminCreateLLMKeys operation middleware
+func (siw *ServerInterfaceWrapper) AdminCreateLLMKeys(c *gin.Context) {
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminCreateLLMKeys(c)
+}
+
+// AdminReorderLLMKeys operation middleware
+func (siw *ServerInterfaceWrapper) AdminReorderLLMKeys(c *gin.Context) {
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminReorderLLMKeys(c)
+}
+
+// AdminTestLLMKey operation middleware
+func (siw *ServerInterfaceWrapper) AdminTestLLMKey(c *gin.Context) {
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminTestLLMKey(c)
+}
+
+// AdminDeleteLLMKey operation middleware
+func (siw *ServerInterfaceWrapper) AdminDeleteLLMKey(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminDeleteLLMKey(c, id)
+}
+
+// AdminUpdateLLMKey operation middleware
+func (siw *ServerInterfaceWrapper) AdminUpdateLLMKey(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminUpdateLLMKey(c, id)
 }
 
 // AdminListUsers operation middleware
@@ -407,6 +808,315 @@ func (siw *ServerInterfaceWrapper) AuthLogoutAll(c *gin.Context) {
 	siw.Handler.AuthLogoutAll(c)
 }
 
+// ChatUploadAttachment operation middleware
+func (siw *ServerInterfaceWrapper) ChatUploadAttachment(c *gin.Context) {
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ChatUploadAttachment(c)
+}
+
+// ChatGetAttachment operation middleware
+func (siw *ServerInterfaceWrapper) ChatGetAttachment(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ChatGetAttachment(c, id)
+}
+
+// ChatListConversations operation middleware
+func (siw *ServerInterfaceWrapper) ChatListConversations(c *gin.Context) {
+
+	var err error
+
+	c.Set(CookieAuthScopes, []string{})
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ChatListConversationsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "cursor", c.Request.URL.Query(), &params.Cursor)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter cursor: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "limit", c.Request.URL.Query(), &params.Limit)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "archived" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "archived", c.Request.URL.Query(), &params.Archived)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter archived: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "q", c.Request.URL.Query(), &params.Q)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter q: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ChatListConversations(c, params)
+}
+
+// ChatCreateConversation operation middleware
+func (siw *ServerInterfaceWrapper) ChatCreateConversation(c *gin.Context) {
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ChatCreateConversation(c)
+}
+
+// ChatDeleteConversation operation middleware
+func (siw *ServerInterfaceWrapper) ChatDeleteConversation(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ChatDeleteConversation(c, id)
+}
+
+// ChatGetConversation operation middleware
+func (siw *ServerInterfaceWrapper) ChatGetConversation(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ChatGetConversation(c, id)
+}
+
+// ChatUpdateConversation operation middleware
+func (siw *ServerInterfaceWrapper) ChatUpdateConversation(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ChatUpdateConversation(c, id)
+}
+
+// ChatCancel operation middleware
+func (siw *ServerInterfaceWrapper) ChatCancel(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ChatCancel(c, id)
+}
+
+// ChatForkConversation operation middleware
+func (siw *ServerInterfaceWrapper) ChatForkConversation(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ChatForkConversation(c, id)
+}
+
+// ChatListMessages operation middleware
+func (siw *ServerInterfaceWrapper) ChatListMessages(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ChatListMessagesParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "cursor", c.Request.URL.Query(), &params.Cursor)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter cursor: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "limit", c.Request.URL.Query(), &params.Limit)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ChatListMessages(c, id, params)
+}
+
+// ChatSendMessage operation middleware
+func (siw *ServerInterfaceWrapper) ChatSendMessage(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ChatSendMessage(c, id)
+}
+
 // ChatDemoStream operation middleware
 func (siw *ServerInterfaceWrapper) ChatDemoStream(c *gin.Context) {
 
@@ -433,6 +1143,32 @@ func (siw *ServerInterfaceWrapper) ChatDemoStream(c *gin.Context) {
 	}
 
 	siw.Handler.ChatDemoStream(c, params)
+}
+
+// ChatMessageFeedback operation middleware
+func (siw *ServerInterfaceWrapper) ChatMessageFeedback(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ChatMessageFeedback(c, id)
 }
 
 // GetMe operation middleware
@@ -493,13 +1229,31 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	}
 
 	router.GET(options.BaseURL+"/admin/audit-logs", wrapper.AdminListAuditLogs)
+	router.GET(options.BaseURL+"/admin/llm-keys", wrapper.AdminListLLMKeys)
+	router.POST(options.BaseURL+"/admin/llm-keys", wrapper.AdminCreateLLMKeys)
+	router.PUT(options.BaseURL+"/admin/llm-keys/order", wrapper.AdminReorderLLMKeys)
+	router.POST(options.BaseURL+"/admin/llm-keys/test", wrapper.AdminTestLLMKey)
+	router.DELETE(options.BaseURL+"/admin/llm-keys/:id", wrapper.AdminDeleteLLMKey)
+	router.PATCH(options.BaseURL+"/admin/llm-keys/:id", wrapper.AdminUpdateLLMKey)
 	router.GET(options.BaseURL+"/admin/users", wrapper.AdminListUsers)
 	router.PATCH(options.BaseURL+"/admin/users/:id", wrapper.AdminUpdateUser)
 	router.GET(options.BaseURL+"/auth/google/callback", wrapper.AuthGoogleCallback)
 	router.GET(options.BaseURL+"/auth/google/login", wrapper.AuthGoogleLogin)
 	router.POST(options.BaseURL+"/auth/logout", wrapper.AuthLogout)
 	router.POST(options.BaseURL+"/auth/logout-all", wrapper.AuthLogoutAll)
+	router.POST(options.BaseURL+"/chat/attachments", wrapper.ChatUploadAttachment)
+	router.GET(options.BaseURL+"/chat/attachments/:id", wrapper.ChatGetAttachment)
+	router.GET(options.BaseURL+"/chat/conversations", wrapper.ChatListConversations)
+	router.POST(options.BaseURL+"/chat/conversations", wrapper.ChatCreateConversation)
+	router.DELETE(options.BaseURL+"/chat/conversations/:id", wrapper.ChatDeleteConversation)
+	router.GET(options.BaseURL+"/chat/conversations/:id", wrapper.ChatGetConversation)
+	router.PATCH(options.BaseURL+"/chat/conversations/:id", wrapper.ChatUpdateConversation)
+	router.POST(options.BaseURL+"/chat/conversations/:id/cancel", wrapper.ChatCancel)
+	router.POST(options.BaseURL+"/chat/conversations/:id/fork", wrapper.ChatForkConversation)
+	router.GET(options.BaseURL+"/chat/conversations/:id/messages", wrapper.ChatListMessages)
+	router.POST(options.BaseURL+"/chat/conversations/:id/messages", wrapper.ChatSendMessage)
 	router.GET(options.BaseURL+"/chat/demo/stream", wrapper.ChatDemoStream)
+	router.POST(options.BaseURL+"/chat/messages/:id/feedback", wrapper.ChatMessageFeedback)
 	router.GET(options.BaseURL+"/me", wrapper.GetMe)
 	router.GET(options.BaseURL+"/system/ping-analysis", wrapper.SystemPingAnalysis)
 }
@@ -539,6 +1293,352 @@ type AdminListAuditLogs403ApplicationProblemPlusJSONResponse Problem
 func (response AdminListAuditLogs403ApplicationProblemPlusJSONResponse) VisitAdminListAuditLogsResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListLLMKeysRequestObject struct {
+}
+
+type AdminListLLMKeysResponseObject interface {
+	VisitAdminListLLMKeysResponse(w http.ResponseWriter) error
+}
+
+type AdminListLLMKeys200JSONResponse LLMKeyList
+
+func (response AdminListLLMKeys200JSONResponse) VisitAdminListLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListLLMKeys401ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminListLLMKeys401ApplicationProblemPlusJSONResponse) VisitAdminListLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListLLMKeys403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminListLLMKeys403ApplicationProblemPlusJSONResponse) VisitAdminListLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListLLMKeys503ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminListLLMKeys503ApplicationProblemPlusJSONResponse) VisitAdminListLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreateLLMKeysRequestObject struct {
+	Body *AdminCreateLLMKeysJSONRequestBody
+}
+
+type AdminCreateLLMKeysResponseObject interface {
+	VisitAdminCreateLLMKeysResponse(w http.ResponseWriter) error
+}
+
+type AdminCreateLLMKeys201JSONResponse LLMKeyList
+
+func (response AdminCreateLLMKeys201JSONResponse) VisitAdminCreateLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreateLLMKeys400ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminCreateLLMKeys400ApplicationProblemPlusJSONResponse) VisitAdminCreateLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreateLLMKeys401ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminCreateLLMKeys401ApplicationProblemPlusJSONResponse) VisitAdminCreateLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreateLLMKeys403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminCreateLLMKeys403ApplicationProblemPlusJSONResponse) VisitAdminCreateLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreateLLMKeys503ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminCreateLLMKeys503ApplicationProblemPlusJSONResponse) VisitAdminCreateLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminReorderLLMKeysRequestObject struct {
+	Body *AdminReorderLLMKeysJSONRequestBody
+}
+
+type AdminReorderLLMKeysResponseObject interface {
+	VisitAdminReorderLLMKeysResponse(w http.ResponseWriter) error
+}
+
+type AdminReorderLLMKeys204Response struct {
+}
+
+func (response AdminReorderLLMKeys204Response) VisitAdminReorderLLMKeysResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AdminReorderLLMKeys400ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminReorderLLMKeys400ApplicationProblemPlusJSONResponse) VisitAdminReorderLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminReorderLLMKeys401ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminReorderLLMKeys401ApplicationProblemPlusJSONResponse) VisitAdminReorderLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminReorderLLMKeys403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminReorderLLMKeys403ApplicationProblemPlusJSONResponse) VisitAdminReorderLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminReorderLLMKeys503ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminReorderLLMKeys503ApplicationProblemPlusJSONResponse) VisitAdminReorderLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestLLMKeyRequestObject struct {
+	Body *AdminTestLLMKeyJSONRequestBody
+}
+
+type AdminTestLLMKeyResponseObject interface {
+	VisitAdminTestLLMKeyResponse(w http.ResponseWriter) error
+}
+
+type AdminTestLLMKey200JSONResponse TestLLMKeyResult
+
+func (response AdminTestLLMKey200JSONResponse) VisitAdminTestLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestLLMKey400ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminTestLLMKey400ApplicationProblemPlusJSONResponse) VisitAdminTestLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestLLMKey401ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminTestLLMKey401ApplicationProblemPlusJSONResponse) VisitAdminTestLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestLLMKey403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminTestLLMKey403ApplicationProblemPlusJSONResponse) VisitAdminTestLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestLLMKey404ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminTestLLMKey404ApplicationProblemPlusJSONResponse) VisitAdminTestLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestLLMKey502ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminTestLLMKey502ApplicationProblemPlusJSONResponse) VisitAdminTestLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestLLMKey503ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminTestLLMKey503ApplicationProblemPlusJSONResponse) VisitAdminTestLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminDeleteLLMKeyRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type AdminDeleteLLMKeyResponseObject interface {
+	VisitAdminDeleteLLMKeyResponse(w http.ResponseWriter) error
+}
+
+type AdminDeleteLLMKey204Response struct {
+}
+
+func (response AdminDeleteLLMKey204Response) VisitAdminDeleteLLMKeyResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AdminDeleteLLMKey401ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminDeleteLLMKey401ApplicationProblemPlusJSONResponse) VisitAdminDeleteLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminDeleteLLMKey403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminDeleteLLMKey403ApplicationProblemPlusJSONResponse) VisitAdminDeleteLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminDeleteLLMKey404ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminDeleteLLMKey404ApplicationProblemPlusJSONResponse) VisitAdminDeleteLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminDeleteLLMKey503ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminDeleteLLMKey503ApplicationProblemPlusJSONResponse) VisitAdminDeleteLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminUpdateLLMKeyRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *AdminUpdateLLMKeyJSONRequestBody
+}
+
+type AdminUpdateLLMKeyResponseObject interface {
+	VisitAdminUpdateLLMKeyResponse(w http.ResponseWriter) error
+}
+
+type AdminUpdateLLMKey200JSONResponse LLMKey
+
+func (response AdminUpdateLLMKey200JSONResponse) VisitAdminUpdateLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminUpdateLLMKey400ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminUpdateLLMKey400ApplicationProblemPlusJSONResponse) VisitAdminUpdateLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminUpdateLLMKey401ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminUpdateLLMKey401ApplicationProblemPlusJSONResponse) VisitAdminUpdateLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminUpdateLLMKey403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminUpdateLLMKey403ApplicationProblemPlusJSONResponse) VisitAdminUpdateLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminUpdateLLMKey404ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminUpdateLLMKey404ApplicationProblemPlusJSONResponse) VisitAdminUpdateLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminUpdateLLMKey503ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminUpdateLLMKey503ApplicationProblemPlusJSONResponse) VisitAdminUpdateLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
 
 	return json.NewEncoder(w).Encode(response)
 }
@@ -756,6 +1856,507 @@ func (response AuthLogoutAll401ApplicationProblemPlusJSONResponse) VisitAuthLogo
 	return json.NewEncoder(w).Encode(response)
 }
 
+type ChatUploadAttachmentRequestObject struct {
+	Body *multipart.Reader
+}
+
+type ChatUploadAttachmentResponseObject interface {
+	VisitChatUploadAttachmentResponse(w http.ResponseWriter) error
+}
+
+type ChatUploadAttachment201JSONResponse Attachment
+
+func (response ChatUploadAttachment201JSONResponse) VisitChatUploadAttachmentResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatUploadAttachment400ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response ChatUploadAttachment400ApplicationProblemPlusJSONResponse) VisitChatUploadAttachmentResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatUploadAttachment401ApplicationProblemPlusJSONResponse Problem
+
+func (response ChatUploadAttachment401ApplicationProblemPlusJSONResponse) VisitChatUploadAttachmentResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatUploadAttachment413ApplicationProblemPlusJSONResponse Problem
+
+func (response ChatUploadAttachment413ApplicationProblemPlusJSONResponse) VisitChatUploadAttachmentResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatUploadAttachment415ApplicationProblemPlusJSONResponse Problem
+
+func (response ChatUploadAttachment415ApplicationProblemPlusJSONResponse) VisitChatUploadAttachmentResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatGetAttachmentRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type ChatGetAttachmentResponseObject interface {
+	VisitChatGetAttachmentResponse(w http.ResponseWriter) error
+}
+
+type ChatGetAttachment200ApplicationoctetStreamResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response ChatGetAttachment200ApplicationoctetStreamResponse) VisitChatGetAttachmentResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/octet-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ChatGetAttachment401ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response ChatGetAttachment401ApplicationProblemPlusJSONResponse) VisitChatGetAttachmentResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatGetAttachment404ApplicationProblemPlusJSONResponse Problem
+
+func (response ChatGetAttachment404ApplicationProblemPlusJSONResponse) VisitChatGetAttachmentResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatListConversationsRequestObject struct {
+	Params ChatListConversationsParams
+}
+
+type ChatListConversationsResponseObject interface {
+	VisitChatListConversationsResponse(w http.ResponseWriter) error
+}
+
+type ChatListConversations200JSONResponse ConversationPage
+
+func (response ChatListConversations200JSONResponse) VisitChatListConversationsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatListConversations400ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response ChatListConversations400ApplicationProblemPlusJSONResponse) VisitChatListConversationsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatListConversations401ApplicationProblemPlusJSONResponse Problem
+
+func (response ChatListConversations401ApplicationProblemPlusJSONResponse) VisitChatListConversationsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatCreateConversationRequestObject struct {
+	Body *ChatCreateConversationJSONRequestBody
+}
+
+type ChatCreateConversationResponseObject interface {
+	VisitChatCreateConversationResponse(w http.ResponseWriter) error
+}
+
+type ChatCreateConversation201JSONResponse Conversation
+
+func (response ChatCreateConversation201JSONResponse) VisitChatCreateConversationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatCreateConversation401ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response ChatCreateConversation401ApplicationProblemPlusJSONResponse) VisitChatCreateConversationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatDeleteConversationRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type ChatDeleteConversationResponseObject interface {
+	VisitChatDeleteConversationResponse(w http.ResponseWriter) error
+}
+
+type ChatDeleteConversation204Response struct {
+}
+
+func (response ChatDeleteConversation204Response) VisitChatDeleteConversationResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ChatDeleteConversation401ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response ChatDeleteConversation401ApplicationProblemPlusJSONResponse) VisitChatDeleteConversationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatDeleteConversation404ApplicationProblemPlusJSONResponse Problem
+
+func (response ChatDeleteConversation404ApplicationProblemPlusJSONResponse) VisitChatDeleteConversationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatGetConversationRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type ChatGetConversationResponseObject interface {
+	VisitChatGetConversationResponse(w http.ResponseWriter) error
+}
+
+type ChatGetConversation200JSONResponse Conversation
+
+func (response ChatGetConversation200JSONResponse) VisitChatGetConversationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatGetConversation401ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response ChatGetConversation401ApplicationProblemPlusJSONResponse) VisitChatGetConversationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatGetConversation404ApplicationProblemPlusJSONResponse Problem
+
+func (response ChatGetConversation404ApplicationProblemPlusJSONResponse) VisitChatGetConversationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatUpdateConversationRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *ChatUpdateConversationJSONRequestBody
+}
+
+type ChatUpdateConversationResponseObject interface {
+	VisitChatUpdateConversationResponse(w http.ResponseWriter) error
+}
+
+type ChatUpdateConversation200JSONResponse Conversation
+
+func (response ChatUpdateConversation200JSONResponse) VisitChatUpdateConversationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatUpdateConversation400ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response ChatUpdateConversation400ApplicationProblemPlusJSONResponse) VisitChatUpdateConversationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatUpdateConversation401ApplicationProblemPlusJSONResponse Problem
+
+func (response ChatUpdateConversation401ApplicationProblemPlusJSONResponse) VisitChatUpdateConversationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatUpdateConversation404ApplicationProblemPlusJSONResponse Problem
+
+func (response ChatUpdateConversation404ApplicationProblemPlusJSONResponse) VisitChatUpdateConversationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatCancelRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type ChatCancelResponseObject interface {
+	VisitChatCancelResponse(w http.ResponseWriter) error
+}
+
+type ChatCancel204Response struct {
+}
+
+func (response ChatCancel204Response) VisitChatCancelResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ChatCancel401ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response ChatCancel401ApplicationProblemPlusJSONResponse) VisitChatCancelResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatCancel404ApplicationProblemPlusJSONResponse Problem
+
+func (response ChatCancel404ApplicationProblemPlusJSONResponse) VisitChatCancelResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatForkConversationRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *ChatForkConversationJSONRequestBody
+}
+
+type ChatForkConversationResponseObject interface {
+	VisitChatForkConversationResponse(w http.ResponseWriter) error
+}
+
+type ChatForkConversation201JSONResponse Conversation
+
+func (response ChatForkConversation201JSONResponse) VisitChatForkConversationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatForkConversation400ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response ChatForkConversation400ApplicationProblemPlusJSONResponse) VisitChatForkConversationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatForkConversation401ApplicationProblemPlusJSONResponse Problem
+
+func (response ChatForkConversation401ApplicationProblemPlusJSONResponse) VisitChatForkConversationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatForkConversation404ApplicationProblemPlusJSONResponse Problem
+
+func (response ChatForkConversation404ApplicationProblemPlusJSONResponse) VisitChatForkConversationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatListMessagesRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params ChatListMessagesParams
+}
+
+type ChatListMessagesResponseObject interface {
+	VisitChatListMessagesResponse(w http.ResponseWriter) error
+}
+
+type ChatListMessages200JSONResponse MessagePage
+
+func (response ChatListMessages200JSONResponse) VisitChatListMessagesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatListMessages400ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response ChatListMessages400ApplicationProblemPlusJSONResponse) VisitChatListMessagesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatListMessages401ApplicationProblemPlusJSONResponse Problem
+
+func (response ChatListMessages401ApplicationProblemPlusJSONResponse) VisitChatListMessagesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatListMessages404ApplicationProblemPlusJSONResponse Problem
+
+func (response ChatListMessages404ApplicationProblemPlusJSONResponse) VisitChatListMessagesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatSendMessageRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *ChatSendMessageJSONRequestBody
+}
+
+type ChatSendMessageResponseObject interface {
+	VisitChatSendMessageResponse(w http.ResponseWriter) error
+}
+
+type ChatSendMessage200TexteventStreamResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response ChatSendMessage200TexteventStreamResponse) VisitChatSendMessageResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "text/event-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ChatSendMessage400ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response ChatSendMessage400ApplicationProblemPlusJSONResponse) VisitChatSendMessageResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatSendMessage401ApplicationProblemPlusJSONResponse Problem
+
+func (response ChatSendMessage401ApplicationProblemPlusJSONResponse) VisitChatSendMessageResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatSendMessage404ApplicationProblemPlusJSONResponse Problem
+
+func (response ChatSendMessage404ApplicationProblemPlusJSONResponse) VisitChatSendMessageResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatSendMessage409ApplicationProblemPlusJSONResponse Problem
+
+func (response ChatSendMessage409ApplicationProblemPlusJSONResponse) VisitChatSendMessageResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatSendMessage413ApplicationProblemPlusJSONResponse Problem
+
+func (response ChatSendMessage413ApplicationProblemPlusJSONResponse) VisitChatSendMessageResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatSendMessage502ApplicationProblemPlusJSONResponse Problem
+
+func (response ChatSendMessage502ApplicationProblemPlusJSONResponse) VisitChatSendMessageResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
 type ChatDemoStreamRequestObject struct {
 	Params ChatDemoStreamParams
 }
@@ -790,6 +2391,52 @@ type ChatDemoStream401ApplicationProblemPlusJSONResponse struct {
 func (response ChatDemoStream401ApplicationProblemPlusJSONResponse) VisitChatDemoStreamResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatMessageFeedbackRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *ChatMessageFeedbackJSONRequestBody
+}
+
+type ChatMessageFeedbackResponseObject interface {
+	VisitChatMessageFeedbackResponse(w http.ResponseWriter) error
+}
+
+type ChatMessageFeedback204Response struct {
+}
+
+func (response ChatMessageFeedback204Response) VisitChatMessageFeedbackResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ChatMessageFeedback400ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response ChatMessageFeedback400ApplicationProblemPlusJSONResponse) VisitChatMessageFeedbackResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatMessageFeedback401ApplicationProblemPlusJSONResponse Problem
+
+func (response ChatMessageFeedback401ApplicationProblemPlusJSONResponse) VisitChatMessageFeedbackResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ChatMessageFeedback404ApplicationProblemPlusJSONResponse Problem
+
+func (response ChatMessageFeedback404ApplicationProblemPlusJSONResponse) VisitChatMessageFeedbackResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
 
 	return json.NewEncoder(w).Encode(response)
 }
@@ -872,6 +2519,24 @@ type StrictServerInterface interface {
 	// (GET /admin/audit-logs)
 	AdminListAuditLogs(ctx context.Context, request AdminListAuditLogsRequestObject) (AdminListAuditLogsResponseObject, error)
 
+	// (GET /admin/llm-keys)
+	AdminListLLMKeys(ctx context.Context, request AdminListLLMKeysRequestObject) (AdminListLLMKeysResponseObject, error)
+
+	// (POST /admin/llm-keys)
+	AdminCreateLLMKeys(ctx context.Context, request AdminCreateLLMKeysRequestObject) (AdminCreateLLMKeysResponseObject, error)
+
+	// (PUT /admin/llm-keys/order)
+	AdminReorderLLMKeys(ctx context.Context, request AdminReorderLLMKeysRequestObject) (AdminReorderLLMKeysResponseObject, error)
+
+	// (POST /admin/llm-keys/test)
+	AdminTestLLMKey(ctx context.Context, request AdminTestLLMKeyRequestObject) (AdminTestLLMKeyResponseObject, error)
+
+	// (DELETE /admin/llm-keys/{id})
+	AdminDeleteLLMKey(ctx context.Context, request AdminDeleteLLMKeyRequestObject) (AdminDeleteLLMKeyResponseObject, error)
+
+	// (PATCH /admin/llm-keys/{id})
+	AdminUpdateLLMKey(ctx context.Context, request AdminUpdateLLMKeyRequestObject) (AdminUpdateLLMKeyResponseObject, error)
+
 	// (GET /admin/users)
 	AdminListUsers(ctx context.Context, request AdminListUsersRequestObject) (AdminListUsersResponseObject, error)
 
@@ -890,8 +2555,44 @@ type StrictServerInterface interface {
 	// (POST /auth/logout-all)
 	AuthLogoutAll(ctx context.Context, request AuthLogoutAllRequestObject) (AuthLogoutAllResponseObject, error)
 
+	// (POST /chat/attachments)
+	ChatUploadAttachment(ctx context.Context, request ChatUploadAttachmentRequestObject) (ChatUploadAttachmentResponseObject, error)
+
+	// (GET /chat/attachments/{id})
+	ChatGetAttachment(ctx context.Context, request ChatGetAttachmentRequestObject) (ChatGetAttachmentResponseObject, error)
+
+	// (GET /chat/conversations)
+	ChatListConversations(ctx context.Context, request ChatListConversationsRequestObject) (ChatListConversationsResponseObject, error)
+
+	// (POST /chat/conversations)
+	ChatCreateConversation(ctx context.Context, request ChatCreateConversationRequestObject) (ChatCreateConversationResponseObject, error)
+
+	// (DELETE /chat/conversations/{id})
+	ChatDeleteConversation(ctx context.Context, request ChatDeleteConversationRequestObject) (ChatDeleteConversationResponseObject, error)
+
+	// (GET /chat/conversations/{id})
+	ChatGetConversation(ctx context.Context, request ChatGetConversationRequestObject) (ChatGetConversationResponseObject, error)
+
+	// (PATCH /chat/conversations/{id})
+	ChatUpdateConversation(ctx context.Context, request ChatUpdateConversationRequestObject) (ChatUpdateConversationResponseObject, error)
+
+	// (POST /chat/conversations/{id}/cancel)
+	ChatCancel(ctx context.Context, request ChatCancelRequestObject) (ChatCancelResponseObject, error)
+
+	// (POST /chat/conversations/{id}/fork)
+	ChatForkConversation(ctx context.Context, request ChatForkConversationRequestObject) (ChatForkConversationResponseObject, error)
+
+	// (GET /chat/conversations/{id}/messages)
+	ChatListMessages(ctx context.Context, request ChatListMessagesRequestObject) (ChatListMessagesResponseObject, error)
+
+	// (POST /chat/conversations/{id}/messages)
+	ChatSendMessage(ctx context.Context, request ChatSendMessageRequestObject) (ChatSendMessageResponseObject, error)
+
 	// (GET /chat/demo/stream)
 	ChatDemoStream(ctx context.Context, request ChatDemoStreamRequestObject) (ChatDemoStreamResponseObject, error)
+
+	// (POST /chat/messages/{id}/feedback)
+	ChatMessageFeedback(ctx context.Context, request ChatMessageFeedbackRequestObject) (ChatMessageFeedbackResponseObject, error)
 
 	// (GET /me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
@@ -932,6 +2633,192 @@ func (sh *strictHandler) AdminListAuditLogs(ctx *gin.Context, params AdminListAu
 		ctx.Status(http.StatusInternalServerError)
 	} else if validResponse, ok := response.(AdminListAuditLogsResponseObject); ok {
 		if err := validResponse.VisitAdminListAuditLogsResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminListLLMKeys operation middleware
+func (sh *strictHandler) AdminListLLMKeys(ctx *gin.Context) {
+	var request AdminListLLMKeysRequestObject
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminListLLMKeys(ctx, request.(AdminListLLMKeysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminListLLMKeys")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminListLLMKeysResponseObject); ok {
+		if err := validResponse.VisitAdminListLLMKeysResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminCreateLLMKeys operation middleware
+func (sh *strictHandler) AdminCreateLLMKeys(ctx *gin.Context) {
+	var request AdminCreateLLMKeysRequestObject
+
+	var body AdminCreateLLMKeysJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminCreateLLMKeys(ctx, request.(AdminCreateLLMKeysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminCreateLLMKeys")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminCreateLLMKeysResponseObject); ok {
+		if err := validResponse.VisitAdminCreateLLMKeysResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminReorderLLMKeys operation middleware
+func (sh *strictHandler) AdminReorderLLMKeys(ctx *gin.Context) {
+	var request AdminReorderLLMKeysRequestObject
+
+	var body AdminReorderLLMKeysJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminReorderLLMKeys(ctx, request.(AdminReorderLLMKeysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminReorderLLMKeys")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminReorderLLMKeysResponseObject); ok {
+		if err := validResponse.VisitAdminReorderLLMKeysResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminTestLLMKey operation middleware
+func (sh *strictHandler) AdminTestLLMKey(ctx *gin.Context) {
+	var request AdminTestLLMKeyRequestObject
+
+	var body AdminTestLLMKeyJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminTestLLMKey(ctx, request.(AdminTestLLMKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminTestLLMKey")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminTestLLMKeyResponseObject); ok {
+		if err := validResponse.VisitAdminTestLLMKeyResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminDeleteLLMKey operation middleware
+func (sh *strictHandler) AdminDeleteLLMKey(ctx *gin.Context, id openapi_types.UUID) {
+	var request AdminDeleteLLMKeyRequestObject
+
+	request.Id = id
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminDeleteLLMKey(ctx, request.(AdminDeleteLLMKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminDeleteLLMKey")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminDeleteLLMKeyResponseObject); ok {
+		if err := validResponse.VisitAdminDeleteLLMKeyResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminUpdateLLMKey operation middleware
+func (sh *strictHandler) AdminUpdateLLMKey(ctx *gin.Context, id openapi_types.UUID) {
+	var request AdminUpdateLLMKeyRequestObject
+
+	request.Id = id
+
+	var body AdminUpdateLLMKeyJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminUpdateLLMKey(ctx, request.(AdminUpdateLLMKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminUpdateLLMKey")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminUpdateLLMKeyResponseObject); ok {
+		if err := validResponse.VisitAdminUpdateLLMKeyResponse(ctx.Writer); err != nil {
 			ctx.Error(err)
 		}
 	} else if response != nil {
@@ -1105,6 +2992,339 @@ func (sh *strictHandler) AuthLogoutAll(ctx *gin.Context) {
 	}
 }
 
+// ChatUploadAttachment operation middleware
+func (sh *strictHandler) ChatUploadAttachment(ctx *gin.Context) {
+	var request ChatUploadAttachmentRequestObject
+
+	if reader, err := ctx.Request.MultipartReader(); err == nil {
+		request.Body = reader
+	} else {
+		ctx.Error(err)
+		return
+	}
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ChatUploadAttachment(ctx, request.(ChatUploadAttachmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChatUploadAttachment")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(ChatUploadAttachmentResponseObject); ok {
+		if err := validResponse.VisitChatUploadAttachmentResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChatGetAttachment operation middleware
+func (sh *strictHandler) ChatGetAttachment(ctx *gin.Context, id openapi_types.UUID) {
+	var request ChatGetAttachmentRequestObject
+
+	request.Id = id
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ChatGetAttachment(ctx, request.(ChatGetAttachmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChatGetAttachment")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(ChatGetAttachmentResponseObject); ok {
+		if err := validResponse.VisitChatGetAttachmentResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChatListConversations operation middleware
+func (sh *strictHandler) ChatListConversations(ctx *gin.Context, params ChatListConversationsParams) {
+	var request ChatListConversationsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ChatListConversations(ctx, request.(ChatListConversationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChatListConversations")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(ChatListConversationsResponseObject); ok {
+		if err := validResponse.VisitChatListConversationsResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChatCreateConversation operation middleware
+func (sh *strictHandler) ChatCreateConversation(ctx *gin.Context) {
+	var request ChatCreateConversationRequestObject
+
+	var body ChatCreateConversationJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ChatCreateConversation(ctx, request.(ChatCreateConversationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChatCreateConversation")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(ChatCreateConversationResponseObject); ok {
+		if err := validResponse.VisitChatCreateConversationResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChatDeleteConversation operation middleware
+func (sh *strictHandler) ChatDeleteConversation(ctx *gin.Context, id openapi_types.UUID) {
+	var request ChatDeleteConversationRequestObject
+
+	request.Id = id
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ChatDeleteConversation(ctx, request.(ChatDeleteConversationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChatDeleteConversation")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(ChatDeleteConversationResponseObject); ok {
+		if err := validResponse.VisitChatDeleteConversationResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChatGetConversation operation middleware
+func (sh *strictHandler) ChatGetConversation(ctx *gin.Context, id openapi_types.UUID) {
+	var request ChatGetConversationRequestObject
+
+	request.Id = id
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ChatGetConversation(ctx, request.(ChatGetConversationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChatGetConversation")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(ChatGetConversationResponseObject); ok {
+		if err := validResponse.VisitChatGetConversationResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChatUpdateConversation operation middleware
+func (sh *strictHandler) ChatUpdateConversation(ctx *gin.Context, id openapi_types.UUID) {
+	var request ChatUpdateConversationRequestObject
+
+	request.Id = id
+
+	var body ChatUpdateConversationJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ChatUpdateConversation(ctx, request.(ChatUpdateConversationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChatUpdateConversation")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(ChatUpdateConversationResponseObject); ok {
+		if err := validResponse.VisitChatUpdateConversationResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChatCancel operation middleware
+func (sh *strictHandler) ChatCancel(ctx *gin.Context, id openapi_types.UUID) {
+	var request ChatCancelRequestObject
+
+	request.Id = id
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ChatCancel(ctx, request.(ChatCancelRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChatCancel")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(ChatCancelResponseObject); ok {
+		if err := validResponse.VisitChatCancelResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChatForkConversation operation middleware
+func (sh *strictHandler) ChatForkConversation(ctx *gin.Context, id openapi_types.UUID) {
+	var request ChatForkConversationRequestObject
+
+	request.Id = id
+
+	var body ChatForkConversationJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ChatForkConversation(ctx, request.(ChatForkConversationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChatForkConversation")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(ChatForkConversationResponseObject); ok {
+		if err := validResponse.VisitChatForkConversationResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChatListMessages operation middleware
+func (sh *strictHandler) ChatListMessages(ctx *gin.Context, id openapi_types.UUID, params ChatListMessagesParams) {
+	var request ChatListMessagesRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ChatListMessages(ctx, request.(ChatListMessagesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChatListMessages")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(ChatListMessagesResponseObject); ok {
+		if err := validResponse.VisitChatListMessagesResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChatSendMessage operation middleware
+func (sh *strictHandler) ChatSendMessage(ctx *gin.Context, id openapi_types.UUID) {
+	var request ChatSendMessageRequestObject
+
+	request.Id = id
+
+	var body ChatSendMessageJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ChatSendMessage(ctx, request.(ChatSendMessageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChatSendMessage")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(ChatSendMessageResponseObject); ok {
+		if err := validResponse.VisitChatSendMessageResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ChatDemoStream operation middleware
 func (sh *strictHandler) ChatDemoStream(ctx *gin.Context, params ChatDemoStreamParams) {
 	var request ChatDemoStreamRequestObject
@@ -1125,6 +3345,41 @@ func (sh *strictHandler) ChatDemoStream(ctx *gin.Context, params ChatDemoStreamP
 		ctx.Status(http.StatusInternalServerError)
 	} else if validResponse, ok := response.(ChatDemoStreamResponseObject); ok {
 		if err := validResponse.VisitChatDemoStreamResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChatMessageFeedback operation middleware
+func (sh *strictHandler) ChatMessageFeedback(ctx *gin.Context, id openapi_types.UUID) {
+	var request ChatMessageFeedbackRequestObject
+
+	request.Id = id
+
+	var body ChatMessageFeedbackJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ChatMessageFeedback(ctx, request.(ChatMessageFeedbackRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChatMessageFeedback")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(ChatMessageFeedbackResponseObject); ok {
+		if err := validResponse.VisitChatMessageFeedbackResponse(ctx.Writer); err != nil {
 			ctx.Error(err)
 		}
 	} else if response != nil {
@@ -1185,29 +3440,50 @@ func (sh *strictHandler) SystemPingAnalysis(ctx *gin.Context) {
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"H4sIAAAAAAAC/9RY32/bNhD+VwRuDxsmR06TDpj35GVFUcwFjAR9CgyDES8yG/5QyZMRo9D/PpCULcui",
-	"Yyd12u3NJo/kd999dzzqK8m1LLUChZaMvpKSGioBwfh/V5Wx2rhfXJER+VKBWZGUKCqBjEgeZlNi8wVI",
-	"6sxwVboZi4argtR1SiZccty3g/CT2xswuKeVQDJ6O0yJpI9cVpKMzofuH1fNv3R9DlcIBRhSu5MM2FIr",
-	"Cx751Og7AfK6GXNDuVYIymOhZSl4TpFrlZXB8rfPVis312L52cA9GZGfspaiLMzarNk/nMzA5oaXbjsy",
-	"Iu+M0cb73hi7vcZMcvWpZBThkwVzDV8qsB5LaXQJBnnAbbTwYEE5T28JdetISioLhszSXYJTYpFiZTtL",
-	"cuRLIClh3NI7ASyyrt6M6LvPkKPbaVwxjhNd9EG5HQM5veNpjtrMOXOT99pIimREqoozEsGaG6AIbE6x",
-	"Y+5IGSCXEFuzszVX+Psl6QsgJbyMApSAlFH0AaWMcecJFdMt/9BUEKEDqSkAj3PNq+9LxQ0wFwFv0pC2",
-	"hcBj7LAweyIMU1pAPxQcQXZ/PKXSTUjbeFNj6Mr9V/CI83yT4Ac88qfF4E65Kq7B+pzdBSvB2saLvm7B",
-	"LMHMfdiPFoNbxHM4jHd9cruke2LUkyale27kmsV9YICUi+iUCQneyOeJrO0LGTmK+Hlh4JDvfna9zeao",
-	"NLjRQRZjwVWnSAVYUqRmXpm4ty9JbJANdxvzMHK4BuwrL4JanAtdcPUsIOEuisXwu9XiXvFYU+Gxpdv0",
-	"N7C249qSv8vBvgCforZ4obxWXfG5nleG4+rGnbdORP3AYVzhYtNQhKG2o6CiXFA5t9sKoSX/B1bhqubq",
-	"XntYIcnI2Nl/TMbTDyQlSzA23OHDs/OzofNGl6BoycmIXJwNzy5ISkqKC48m83rIqKuxA6ELP1iAV56j",
-	"1bcXH5g7xBlOuMV1PbZ+n7bTuo1T3ZpkTSdWpwctQ8NVz3YaojfD4RNN0POan84VFemA/HziKalTcjk8",
-	"37fhBmG226/5dRcvWOdvbheLdb7O3FATK5e5R4Tpkzf7X4dok+WR8AT3/oORyb5yVodXCOaLPQFqm+h+",
-	"hHxJcAnaFgRfCNqSE5q9lsNDjd1sc2H+pdnqdBkUfw7U3frowNavLJKoQDwwFkI9fKFEvqe03LrLE0qy",
-	"wkVWaF0IyHIqxB3NH/ZXjQoX773t1do0rsvd13PbjsWl2bs54/u4PuB5G+3WnYvhm/D03tbANTBuIMcE",
-	"dUJL925ZAGVN+ZzooLeu1PpX/Q3g4Crc0E9a1t+ktD9eFvl1g0FGt7MtHbjuoi8D31IdoYGJtztKAKZh",
-	"eI6anDRcAcmfiQW0CS4gaZoi7RxKvF4Gd1wxropk0z+9anSPZlvoQlfhJantHqInwaZXFy/7rEx0UQBL",
-	"nPmLa1J9CO2ACnEM4rEQR4EeC5FYsK4TtYmBpX5Yl+LTwc8XFDMGUmcWDVC5V9lXC4p/g9Q3wewoYZdG",
-	"y7L7WU/SxwmowjXub4bD9KDG+7ccwiNmsASFgxbyE5rbvdNubt4lYWHyi9/GjhLUD6DShGkFv56EYUdr",
-	"w3B4U0Y5fQ/4EcgPuNevKmNAYVI1T7dv9ldC461dWQSZlVwVA6qoWFm+v8++8cZTrorx2vQVydj6QBWh",
-	"ZKpVkdwbLZMN7B/QvbwNJf3lgQj8u2B0S233zXw7c4kWvoOF9PUfdEhGS54tz0k9q/8NAAD//6kIuYsQ",
-	"GAAA",
+	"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",
+	"RjTlo4cJWV4v/xcAAP//+0XIayZNAAA=",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file

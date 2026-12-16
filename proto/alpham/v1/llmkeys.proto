@@ -1,0 +1,32 @@
+syntax = "proto3";
+package alpham.v1;
+option go_package = "github.com/alpham/api/internal/grpc/gen/alpham/v1;alphamv1";
+import "google/protobuf/timestamp.proto";
+
+// Implemented by the Go api for analysis only. Calls must carry x-internal-token.
+service LLMKeyService {
+  rpc GetLLMKeys(GetLLMKeysRequest) returns (GetLLMKeysResponse);
+  rpc ReportKeyStatus(ReportKeyStatusRequest) returns (ReportKeyStatusResponse);
+}
+
+message GetLLMKeysRequest { string provider = 1; }
+
+message LLMKey {
+  string id = 1;
+  string api_key = 2;
+  int32 priority = 3;
+  string status = 4;
+  google.protobuf.Timestamp cooldown_until = 5;
+}
+
+message GetLLMKeysResponse { repeated LLMKey keys = 1; }
+
+message ReportKeyStatusRequest {
+  string key_id = 1;
+  string status = 2; // ok | cooldown | quota_exhausted | invalid
+  google.protobuf.Timestamp cooldown_until = 3;
+  string error = 4;
+  bool used = 5;
+}
+
+message ReportKeyStatusResponse {}

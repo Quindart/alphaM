@@ -31,3 +31,11 @@
 - A failed health check (`/api/v1/me` must return 401 within 120s) triggers an automatic rollback (also on pull/up failure): `rollback.sh` redeploys only `api analysis web` at `current_tag` with `--no-deps`, so no migrate-* service runs, no backup is taken, and tags are left untouched. It uses the compose file of the currently checked-out commit. A failed rollback prints `ROLLBACK FAILED` and exits non-zero.
 - Manual rollback: `deploy/scripts/deploy.sh prod $(cat /srv/alpham/prod/previous_tag)`.
 - Migrations must be backward compatible (expand, deploy, contract in a later release): rollback skips migrations entirely and never runs down-migrations, so old images must work against the newer schema.
+
+## Chat / Claude keys
+
+- `INTEGRATIONS_MASTER_KEY`: `openssl rand -base64 32`. It encrypts the stored Anthropic keys; keep a separate backup — losing it makes every stored key unreadable (re-enter them).
+- `INTERNAL_GRPC_TOKEN`: `openssl rand -hex 32`. Shared by `api` and `analysis`; analysis uses it to fetch decrypted keys over the internal gRPC.
+- Claude keys are entered by an admin (`/app/admin/integrations/anthropic` in chat-2, or `POST /api/v1/admin/llm-keys`). The API only ever returns the last 4 characters.
+- The `uploads` volume holds chat attachments; include it in backups.
+- After a staging deploy: `ANTHROPIC_TEST_KEY=... BASE_URL=https://<host> ./scripts/chat-smoke.sh` (set the key in your shell, never commit or paste it).
