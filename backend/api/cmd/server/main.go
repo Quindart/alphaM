@@ -14,6 +14,7 @@ import (
 	"github.com/alpham/api/internal/auth"
 	"github.com/alpham/api/internal/config"
 	"github.com/alpham/api/internal/grpc/client"
+	alphamv1 "github.com/alpham/api/internal/grpc/gen/alpham/v1"
 	grpcserver "github.com/alpham/api/internal/grpc/server"
 	"github.com/alpham/api/internal/handler"
 	"github.com/alpham/api/internal/repository"
@@ -82,6 +83,7 @@ func main() {
 	srv := &handler.Server{
 		Analysis: analysis, Cfg: cfg, Repo: repo, Sessions: store, Google: auth.NewGoogle(oc, verifier, rdb),
 		AuthSvc: &service.Auth{Repo: repo, Sessions: store, AdminEmails: cfg.AdminEmails}, Log: lg,
+		Keys: keys, Chat: alphamv1.NewChatServiceClient(conn),
 	}
 	httpSrv := &http.Server{Addr: cfg.HTTPAddr, Handler: handler.NewRouter(srv),
 		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 120 * time.Second}

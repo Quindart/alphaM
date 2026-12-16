@@ -40,6 +40,29 @@ const (
 	AdminUpdateUserRequestStatusDisabled AdminUpdateUserRequestStatus = "disabled"
 )
 
+// Defines values for LLMKeyProvider.
+const (
+	Anthropic LLMKeyProvider = "anthropic"
+)
+
+// Defines values for LLMKeyStatus.
+const (
+	LLMKeyStatusCooldown       LLMKeyStatus = "cooldown"
+	LLMKeyStatusInvalid        LLMKeyStatus = "invalid"
+	LLMKeyStatusOk             LLMKeyStatus = "ok"
+	LLMKeyStatusQuotaExhausted LLMKeyStatus = "quota_exhausted"
+	LLMKeyStatusUntested       LLMKeyStatus = "untested"
+)
+
+// Defines values for TestLLMKeyResultStatus.
+const (
+	TestLLMKeyResultStatusCooldown       TestLLMKeyResultStatus = "cooldown"
+	TestLLMKeyResultStatusError          TestLLMKeyResultStatus = "error"
+	TestLLMKeyResultStatusInvalid        TestLLMKeyResultStatus = "invalid"
+	TestLLMKeyResultStatusOk             TestLLMKeyResultStatus = "ok"
+	TestLLMKeyResultStatusQuotaExhausted TestLLMKeyResultStatus = "quota_exhausted"
+)
+
 // Defines values for UserRole.
 const (
 	UserRoleAdmin UserRole = "admin"
@@ -81,6 +104,45 @@ type AuditLogPage struct {
 	NextCursor *string    `json:"next_cursor,omitempty"`
 }
 
+// CreateLLMKeysRequest defines model for CreateLLMKeysRequest.
+type CreateLLMKeysRequest struct {
+	Keys []NewLLMKey `json:"keys"`
+}
+
+// LLMKey defines model for LLMKey.
+type LLMKey struct {
+	CooldownUntil *time.Time         `json:"cooldown_until"`
+	CreatedAt     time.Time          `json:"created_at"`
+	Enabled       bool               `json:"enabled"`
+	Id            openapi_types.UUID `json:"id"`
+	Label         string             `json:"label"`
+	Last4         string             `json:"last4"`
+	LastError     string             `json:"last_error"`
+	LastUsedAt    *time.Time         `json:"last_used_at"`
+	Priority      int32              `json:"priority"`
+	Provider      LLMKeyProvider     `json:"provider"`
+	RequestsToday int64              `json:"requests_today"`
+	Status        LLMKeyStatus       `json:"status"`
+	TokensToday   int64              `json:"tokens_today"`
+}
+
+// LLMKeyProvider defines model for LLMKey.Provider.
+type LLMKeyProvider string
+
+// LLMKeyStatus defines model for LLMKey.Status.
+type LLMKeyStatus string
+
+// LLMKeyList defines model for LLMKeyList.
+type LLMKeyList struct {
+	Items []LLMKey `json:"items"`
+}
+
+// NewLLMKey defines model for NewLLMKey.
+type NewLLMKey struct {
+	Key   string  `json:"key"`
+	Label *string `json:"label,omitempty"`
+}
+
 // PingResult defines model for PingResult.
 type PingResult struct {
 	Message    string    `json:"message"`
@@ -96,6 +158,33 @@ type Problem struct {
 	Status    int     `json:"status"`
 	Title     string  `json:"title"`
 	Type      string  `json:"type"`
+}
+
+// ReorderLLMKeysRequest defines model for ReorderLLMKeysRequest.
+type ReorderLLMKeysRequest struct {
+	Ids []openapi_types.UUID `json:"ids"`
+}
+
+// TestLLMKeyRequest defines model for TestLLMKeyRequest.
+type TestLLMKeyRequest struct {
+	Id  *openapi_types.UUID `json:"id,omitempty"`
+	Key *string             `json:"key,omitempty"`
+}
+
+// TestLLMKeyResult defines model for TestLLMKeyResult.
+type TestLLMKeyResult struct {
+	Error  *string                `json:"error,omitempty"`
+	Ok     bool                   `json:"ok"`
+	Status TestLLMKeyResultStatus `json:"status"`
+}
+
+// TestLLMKeyResultStatus defines model for TestLLMKeyResult.Status.
+type TestLLMKeyResultStatus string
+
+// UpdateLLMKeyRequest defines model for UpdateLLMKeyRequest.
+type UpdateLLMKeyRequest struct {
+	Enabled *bool   `json:"enabled,omitempty"`
+	Label   *string `json:"label,omitempty"`
 }
 
 // User defines model for User.
@@ -159,6 +248,18 @@ type ChatDemoStreamParams struct {
 	Prompt *string `form:"prompt,omitempty" json:"prompt,omitempty"`
 }
 
+// AdminCreateLLMKeysJSONRequestBody defines body for AdminCreateLLMKeys for application/json ContentType.
+type AdminCreateLLMKeysJSONRequestBody = CreateLLMKeysRequest
+
+// AdminReorderLLMKeysJSONRequestBody defines body for AdminReorderLLMKeys for application/json ContentType.
+type AdminReorderLLMKeysJSONRequestBody = ReorderLLMKeysRequest
+
+// AdminTestLLMKeyJSONRequestBody defines body for AdminTestLLMKey for application/json ContentType.
+type AdminTestLLMKeyJSONRequestBody = TestLLMKeyRequest
+
+// AdminUpdateLLMKeyJSONRequestBody defines body for AdminUpdateLLMKey for application/json ContentType.
+type AdminUpdateLLMKeyJSONRequestBody = UpdateLLMKeyRequest
+
 // AdminUpdateUserJSONRequestBody defines body for AdminUpdateUser for application/json ContentType.
 type AdminUpdateUserJSONRequestBody = AdminUpdateUserRequest
 
@@ -167,6 +268,24 @@ type ServerInterface interface {
 
 	// (GET /admin/audit-logs)
 	AdminListAuditLogs(c *gin.Context, params AdminListAuditLogsParams)
+
+	// (GET /admin/llm-keys)
+	AdminListLLMKeys(c *gin.Context)
+
+	// (POST /admin/llm-keys)
+	AdminCreateLLMKeys(c *gin.Context)
+
+	// (PUT /admin/llm-keys/order)
+	AdminReorderLLMKeys(c *gin.Context)
+
+	// (POST /admin/llm-keys/test)
+	AdminTestLLMKey(c *gin.Context)
+
+	// (DELETE /admin/llm-keys/{id})
+	AdminDeleteLLMKey(c *gin.Context, id openapi_types.UUID)
+
+	// (PATCH /admin/llm-keys/{id})
+	AdminUpdateLLMKey(c *gin.Context, id openapi_types.UUID)
 
 	// (GET /admin/users)
 	AdminListUsers(c *gin.Context, params AdminListUsersParams)
@@ -239,6 +358,118 @@ func (siw *ServerInterfaceWrapper) AdminListAuditLogs(c *gin.Context) {
 	}
 
 	siw.Handler.AdminListAuditLogs(c, params)
+}
+
+// AdminListLLMKeys operation middleware
+func (siw *ServerInterfaceWrapper) AdminListLLMKeys(c *gin.Context) {
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminListLLMKeys(c)
+}
+
+// AdminCreateLLMKeys operation middleware
+func (siw *ServerInterfaceWrapper) AdminCreateLLMKeys(c *gin.Context) {
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminCreateLLMKeys(c)
+}
+
+// AdminReorderLLMKeys operation middleware
+func (siw *ServerInterfaceWrapper) AdminReorderLLMKeys(c *gin.Context) {
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminReorderLLMKeys(c)
+}
+
+// AdminTestLLMKey operation middleware
+func (siw *ServerInterfaceWrapper) AdminTestLLMKey(c *gin.Context) {
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminTestLLMKey(c)
+}
+
+// AdminDeleteLLMKey operation middleware
+func (siw *ServerInterfaceWrapper) AdminDeleteLLMKey(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminDeleteLLMKey(c, id)
+}
+
+// AdminUpdateLLMKey operation middleware
+func (siw *ServerInterfaceWrapper) AdminUpdateLLMKey(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminUpdateLLMKey(c, id)
 }
 
 // AdminListUsers operation middleware
@@ -493,6 +724,12 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	}
 
 	router.GET(options.BaseURL+"/admin/audit-logs", wrapper.AdminListAuditLogs)
+	router.GET(options.BaseURL+"/admin/llm-keys", wrapper.AdminListLLMKeys)
+	router.POST(options.BaseURL+"/admin/llm-keys", wrapper.AdminCreateLLMKeys)
+	router.PUT(options.BaseURL+"/admin/llm-keys/order", wrapper.AdminReorderLLMKeys)
+	router.POST(options.BaseURL+"/admin/llm-keys/test", wrapper.AdminTestLLMKey)
+	router.DELETE(options.BaseURL+"/admin/llm-keys/:id", wrapper.AdminDeleteLLMKey)
+	router.PATCH(options.BaseURL+"/admin/llm-keys/:id", wrapper.AdminUpdateLLMKey)
 	router.GET(options.BaseURL+"/admin/users", wrapper.AdminListUsers)
 	router.PATCH(options.BaseURL+"/admin/users/:id", wrapper.AdminUpdateUser)
 	router.GET(options.BaseURL+"/auth/google/callback", wrapper.AuthGoogleCallback)
@@ -539,6 +776,352 @@ type AdminListAuditLogs403ApplicationProblemPlusJSONResponse Problem
 func (response AdminListAuditLogs403ApplicationProblemPlusJSONResponse) VisitAdminListAuditLogsResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListLLMKeysRequestObject struct {
+}
+
+type AdminListLLMKeysResponseObject interface {
+	VisitAdminListLLMKeysResponse(w http.ResponseWriter) error
+}
+
+type AdminListLLMKeys200JSONResponse LLMKeyList
+
+func (response AdminListLLMKeys200JSONResponse) VisitAdminListLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListLLMKeys401ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminListLLMKeys401ApplicationProblemPlusJSONResponse) VisitAdminListLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListLLMKeys403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminListLLMKeys403ApplicationProblemPlusJSONResponse) VisitAdminListLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListLLMKeys503ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminListLLMKeys503ApplicationProblemPlusJSONResponse) VisitAdminListLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreateLLMKeysRequestObject struct {
+	Body *AdminCreateLLMKeysJSONRequestBody
+}
+
+type AdminCreateLLMKeysResponseObject interface {
+	VisitAdminCreateLLMKeysResponse(w http.ResponseWriter) error
+}
+
+type AdminCreateLLMKeys201JSONResponse LLMKeyList
+
+func (response AdminCreateLLMKeys201JSONResponse) VisitAdminCreateLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreateLLMKeys400ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminCreateLLMKeys400ApplicationProblemPlusJSONResponse) VisitAdminCreateLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreateLLMKeys401ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminCreateLLMKeys401ApplicationProblemPlusJSONResponse) VisitAdminCreateLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreateLLMKeys403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminCreateLLMKeys403ApplicationProblemPlusJSONResponse) VisitAdminCreateLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreateLLMKeys503ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminCreateLLMKeys503ApplicationProblemPlusJSONResponse) VisitAdminCreateLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminReorderLLMKeysRequestObject struct {
+	Body *AdminReorderLLMKeysJSONRequestBody
+}
+
+type AdminReorderLLMKeysResponseObject interface {
+	VisitAdminReorderLLMKeysResponse(w http.ResponseWriter) error
+}
+
+type AdminReorderLLMKeys204Response struct {
+}
+
+func (response AdminReorderLLMKeys204Response) VisitAdminReorderLLMKeysResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AdminReorderLLMKeys400ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminReorderLLMKeys400ApplicationProblemPlusJSONResponse) VisitAdminReorderLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminReorderLLMKeys401ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminReorderLLMKeys401ApplicationProblemPlusJSONResponse) VisitAdminReorderLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminReorderLLMKeys403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminReorderLLMKeys403ApplicationProblemPlusJSONResponse) VisitAdminReorderLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminReorderLLMKeys503ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminReorderLLMKeys503ApplicationProblemPlusJSONResponse) VisitAdminReorderLLMKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestLLMKeyRequestObject struct {
+	Body *AdminTestLLMKeyJSONRequestBody
+}
+
+type AdminTestLLMKeyResponseObject interface {
+	VisitAdminTestLLMKeyResponse(w http.ResponseWriter) error
+}
+
+type AdminTestLLMKey200JSONResponse TestLLMKeyResult
+
+func (response AdminTestLLMKey200JSONResponse) VisitAdminTestLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestLLMKey400ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminTestLLMKey400ApplicationProblemPlusJSONResponse) VisitAdminTestLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestLLMKey401ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminTestLLMKey401ApplicationProblemPlusJSONResponse) VisitAdminTestLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestLLMKey403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminTestLLMKey403ApplicationProblemPlusJSONResponse) VisitAdminTestLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestLLMKey404ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminTestLLMKey404ApplicationProblemPlusJSONResponse) VisitAdminTestLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestLLMKey502ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminTestLLMKey502ApplicationProblemPlusJSONResponse) VisitAdminTestLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestLLMKey503ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminTestLLMKey503ApplicationProblemPlusJSONResponse) VisitAdminTestLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminDeleteLLMKeyRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type AdminDeleteLLMKeyResponseObject interface {
+	VisitAdminDeleteLLMKeyResponse(w http.ResponseWriter) error
+}
+
+type AdminDeleteLLMKey204Response struct {
+}
+
+func (response AdminDeleteLLMKey204Response) VisitAdminDeleteLLMKeyResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AdminDeleteLLMKey401ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminDeleteLLMKey401ApplicationProblemPlusJSONResponse) VisitAdminDeleteLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminDeleteLLMKey403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminDeleteLLMKey403ApplicationProblemPlusJSONResponse) VisitAdminDeleteLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminDeleteLLMKey404ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminDeleteLLMKey404ApplicationProblemPlusJSONResponse) VisitAdminDeleteLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminDeleteLLMKey503ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminDeleteLLMKey503ApplicationProblemPlusJSONResponse) VisitAdminDeleteLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminUpdateLLMKeyRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *AdminUpdateLLMKeyJSONRequestBody
+}
+
+type AdminUpdateLLMKeyResponseObject interface {
+	VisitAdminUpdateLLMKeyResponse(w http.ResponseWriter) error
+}
+
+type AdminUpdateLLMKey200JSONResponse LLMKey
+
+func (response AdminUpdateLLMKey200JSONResponse) VisitAdminUpdateLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminUpdateLLMKey400ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminUpdateLLMKey400ApplicationProblemPlusJSONResponse) VisitAdminUpdateLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminUpdateLLMKey401ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminUpdateLLMKey401ApplicationProblemPlusJSONResponse) VisitAdminUpdateLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminUpdateLLMKey403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminUpdateLLMKey403ApplicationProblemPlusJSONResponse) VisitAdminUpdateLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminUpdateLLMKey404ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminUpdateLLMKey404ApplicationProblemPlusJSONResponse) VisitAdminUpdateLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminUpdateLLMKey503ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminUpdateLLMKey503ApplicationProblemPlusJSONResponse) VisitAdminUpdateLLMKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
 
 	return json.NewEncoder(w).Encode(response)
 }
@@ -872,6 +1455,24 @@ type StrictServerInterface interface {
 	// (GET /admin/audit-logs)
 	AdminListAuditLogs(ctx context.Context, request AdminListAuditLogsRequestObject) (AdminListAuditLogsResponseObject, error)
 
+	// (GET /admin/llm-keys)
+	AdminListLLMKeys(ctx context.Context, request AdminListLLMKeysRequestObject) (AdminListLLMKeysResponseObject, error)
+
+	// (POST /admin/llm-keys)
+	AdminCreateLLMKeys(ctx context.Context, request AdminCreateLLMKeysRequestObject) (AdminCreateLLMKeysResponseObject, error)
+
+	// (PUT /admin/llm-keys/order)
+	AdminReorderLLMKeys(ctx context.Context, request AdminReorderLLMKeysRequestObject) (AdminReorderLLMKeysResponseObject, error)
+
+	// (POST /admin/llm-keys/test)
+	AdminTestLLMKey(ctx context.Context, request AdminTestLLMKeyRequestObject) (AdminTestLLMKeyResponseObject, error)
+
+	// (DELETE /admin/llm-keys/{id})
+	AdminDeleteLLMKey(ctx context.Context, request AdminDeleteLLMKeyRequestObject) (AdminDeleteLLMKeyResponseObject, error)
+
+	// (PATCH /admin/llm-keys/{id})
+	AdminUpdateLLMKey(ctx context.Context, request AdminUpdateLLMKeyRequestObject) (AdminUpdateLLMKeyResponseObject, error)
+
 	// (GET /admin/users)
 	AdminListUsers(ctx context.Context, request AdminListUsersRequestObject) (AdminListUsersResponseObject, error)
 
@@ -932,6 +1533,192 @@ func (sh *strictHandler) AdminListAuditLogs(ctx *gin.Context, params AdminListAu
 		ctx.Status(http.StatusInternalServerError)
 	} else if validResponse, ok := response.(AdminListAuditLogsResponseObject); ok {
 		if err := validResponse.VisitAdminListAuditLogsResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminListLLMKeys operation middleware
+func (sh *strictHandler) AdminListLLMKeys(ctx *gin.Context) {
+	var request AdminListLLMKeysRequestObject
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminListLLMKeys(ctx, request.(AdminListLLMKeysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminListLLMKeys")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminListLLMKeysResponseObject); ok {
+		if err := validResponse.VisitAdminListLLMKeysResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminCreateLLMKeys operation middleware
+func (sh *strictHandler) AdminCreateLLMKeys(ctx *gin.Context) {
+	var request AdminCreateLLMKeysRequestObject
+
+	var body AdminCreateLLMKeysJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminCreateLLMKeys(ctx, request.(AdminCreateLLMKeysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminCreateLLMKeys")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminCreateLLMKeysResponseObject); ok {
+		if err := validResponse.VisitAdminCreateLLMKeysResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminReorderLLMKeys operation middleware
+func (sh *strictHandler) AdminReorderLLMKeys(ctx *gin.Context) {
+	var request AdminReorderLLMKeysRequestObject
+
+	var body AdminReorderLLMKeysJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminReorderLLMKeys(ctx, request.(AdminReorderLLMKeysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminReorderLLMKeys")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminReorderLLMKeysResponseObject); ok {
+		if err := validResponse.VisitAdminReorderLLMKeysResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminTestLLMKey operation middleware
+func (sh *strictHandler) AdminTestLLMKey(ctx *gin.Context) {
+	var request AdminTestLLMKeyRequestObject
+
+	var body AdminTestLLMKeyJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminTestLLMKey(ctx, request.(AdminTestLLMKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminTestLLMKey")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminTestLLMKeyResponseObject); ok {
+		if err := validResponse.VisitAdminTestLLMKeyResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminDeleteLLMKey operation middleware
+func (sh *strictHandler) AdminDeleteLLMKey(ctx *gin.Context, id openapi_types.UUID) {
+	var request AdminDeleteLLMKeyRequestObject
+
+	request.Id = id
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminDeleteLLMKey(ctx, request.(AdminDeleteLLMKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminDeleteLLMKey")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminDeleteLLMKeyResponseObject); ok {
+		if err := validResponse.VisitAdminDeleteLLMKeyResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminUpdateLLMKey operation middleware
+func (sh *strictHandler) AdminUpdateLLMKey(ctx *gin.Context, id openapi_types.UUID) {
+	var request AdminUpdateLLMKeyRequestObject
+
+	request.Id = id
+
+	var body AdminUpdateLLMKeyJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminUpdateLLMKey(ctx, request.(AdminUpdateLLMKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminUpdateLLMKey")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminUpdateLLMKeyResponseObject); ok {
+		if err := validResponse.VisitAdminUpdateLLMKeyResponse(ctx.Writer); err != nil {
 			ctx.Error(err)
 		}
 	} else if response != nil {
@@ -1185,29 +1972,37 @@ func (sh *strictHandler) SystemPingAnalysis(ctx *gin.Context) {
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"H4sIAAAAAAAC/9RY32/bNhD+VwRuDxsmR06TDpj35GVFUcwFjAR9CgyDES8yG/5QyZMRo9D/PpCULcui",
-	"Yyd12u3NJo/kd999dzzqK8m1LLUChZaMvpKSGioBwfh/V5Wx2rhfXJER+VKBWZGUKCqBjEgeZlNi8wVI",
-	"6sxwVboZi4argtR1SiZccty3g/CT2xswuKeVQDJ6O0yJpI9cVpKMzofuH1fNv3R9DlcIBRhSu5MM2FIr",
-	"Cx751Og7AfK6GXNDuVYIymOhZSl4TpFrlZXB8rfPVis312L52cA9GZGfspaiLMzarNk/nMzA5oaXbjsy",
-	"Iu+M0cb73hi7vcZMcvWpZBThkwVzDV8qsB5LaXQJBnnAbbTwYEE5T28JdetISioLhszSXYJTYpFiZTtL",
-	"cuRLIClh3NI7ASyyrt6M6LvPkKPbaVwxjhNd9EG5HQM5veNpjtrMOXOT99pIimREqoozEsGaG6AIbE6x",
-	"Y+5IGSCXEFuzszVX+Psl6QsgJbyMApSAlFH0AaWMcecJFdMt/9BUEKEDqSkAj3PNq+9LxQ0wFwFv0pC2",
-	"hcBj7LAweyIMU1pAPxQcQXZ/PKXSTUjbeFNj6Mr9V/CI83yT4Ac88qfF4E65Kq7B+pzdBSvB2saLvm7B",
-	"LMHMfdiPFoNbxHM4jHd9cruke2LUkyale27kmsV9YICUi+iUCQneyOeJrO0LGTmK+Hlh4JDvfna9zeao",
-	"NLjRQRZjwVWnSAVYUqRmXpm4ty9JbJANdxvzMHK4BuwrL4JanAtdcPUsIOEuisXwu9XiXvFYU+Gxpdv0",
-	"N7C249qSv8vBvgCforZ4obxWXfG5nleG4+rGnbdORP3AYVzhYtNQhKG2o6CiXFA5t9sKoSX/B1bhqubq",
-	"XntYIcnI2Nl/TMbTDyQlSzA23OHDs/OzofNGl6BoycmIXJwNzy5ISkqKC48m83rIqKuxA6ELP1iAV56j",
-	"1bcXH5g7xBlOuMV1PbZ+n7bTuo1T3ZpkTSdWpwctQ8NVz3YaojfD4RNN0POan84VFemA/HziKalTcjk8",
-	"37fhBmG226/5dRcvWOdvbheLdb7O3FATK5e5R4Tpkzf7X4dok+WR8AT3/oORyb5yVodXCOaLPQFqm+h+",
-	"hHxJcAnaFgRfCNqSE5q9lsNDjd1sc2H+pdnqdBkUfw7U3frowNavLJKoQDwwFkI9fKFEvqe03LrLE0qy",
-	"wkVWaF0IyHIqxB3NH/ZXjQoX773t1do0rsvd13PbjsWl2bs54/u4PuB5G+3WnYvhm/D03tbANTBuIMcE",
-	"dUJL925ZAGVN+ZzooLeu1PpX/Q3g4Crc0E9a1t+ktD9eFvl1g0FGt7MtHbjuoi8D31IdoYGJtztKAKZh",
-	"eI6anDRcAcmfiQW0CS4gaZoi7RxKvF4Gd1wxropk0z+9anSPZlvoQlfhJantHqInwaZXFy/7rEx0UQBL",
-	"nPmLa1J9CO2ACnEM4rEQR4EeC5FYsK4TtYmBpX5Yl+LTwc8XFDMGUmcWDVC5V9lXC4p/g9Q3wewoYZdG",
-	"y7L7WU/SxwmowjXub4bD9KDG+7ccwiNmsASFgxbyE5rbvdNubt4lYWHyi9/GjhLUD6DShGkFv56EYUdr",
-	"w3B4U0Y5fQ/4EcgPuNevKmNAYVI1T7dv9ldC461dWQSZlVwVA6qoWFm+v8++8cZTrorx2vQVydj6QBWh",
-	"ZKpVkdwbLZMN7B/QvbwNJf3lgQj8u2B0S233zXw7c4kWvoOF9PUfdEhGS54tz0k9q/8NAAD//6kIuYsQ",
-	"GAAA",
+	"H4sIAAAAAAAC/+xaW2/jONL9KwK/72EXq7Scywyw3qdsZjBorHsRdLafGobBiBWZE4pUkyVPjIb/+4Kk",
+	"ZN0oW7nOBLNPicXbYdWpw2JJ30mq8kJJkGjI/DspqKY5IGj366rURmn7H5dkTr6VoLckJpLmQOYk9a0x",
+	"Mekacmq74bawLQY1lxnZ7WKy4DnHsRmEa2xPwOCOlgLJ/IdZTHL6wPMyJ/PTmf3FZfUrrtfhEiEDTXZ2",
+	"JQ2mUNKAQ36t1a2A/HP1zD5KlUSQDgstCsFTilzJpPA9//arUdK2NVj+X8MdmZP/SxoTJb7VJNX8fmUG",
+	"JtW8sNOROflZa6Xd3qvOdq5LlnP5pWAU4YsB/Rm+lWAclkKrAjRyj1sr4cCCtDv9SqgdR2JSGtBkGfcN",
+	"HBODFEvTGZIi3wCJCeOG3gpggXG7/RN1+yukaGe6LBnHhcqGoOyM3jiD5WmKSq84s413SucUyZyUJWck",
+	"gDXVQBHYimKnuzXKCfIcQmN6U3OJP16QIQFiwosgwByQMorOoZQxbndCxXVrf6hLCJgDqc4Ap23Nse9b",
+	"yTUw6wHXpTJaC4HD2LHC8oAbrmkGQ1dwhLz7zyGW7l3a+JtqTbf2t4QHXKX7AD+yI7daCO6V281i8elf",
+	"sDWjtL6H7XTU/4bf/HzOf/Thox905jWg+nXa31EPsVsxBLiaegAxVUow9ZtclRK5GCWoLIWwUdXjzfNI",
+	"DtIHauOHW6UEUBmIgLHgEvQWRDAEBDV4MdqyAqdXo82lObyZowYpNFea47Yfx+dnwTgutNpwBrojaRLX",
+	"WhU8DUqg9qwzK1SMbifKxVA3S4lgEKxx1b2N04oQJCbfSoV0BQ9rWlY9uNxQwVkQD6p7kI9BE5KPvRlq",
+	"z9Z+bBm0Ic5+Px2fDkzTw3ZUi3ysLHgopB+nRE1AH4zacZ1pRCEkLvZPTh8WIDNck/l5lS/Uv610jAdM",
+	"a+CPs2PabhcL4bvmMvsMxuUufYA5GFOp+fD8Br0BvXLBNFkv7CCewnHdrlduhnRXDO6kSm0CCsnCe2CA",
+	"lIe1pyJgdYweyF6GEYocRXg9/+DY3l1rPU0rQNw2OshCVvgMSjPQxw42zroxcFSmD9Ofhcn/HzDokRwA",
+	"Mmn5kViZkB62MYRpPn6QqPvw0TYUYae8tbiGhLelyn695bGIdVNWK4WM67PyI+Y9eEKPKUlLgU4n2dhe",
+	"DQLp94Yi1atSh0PsSQlHTns5jn9yPAEfTz8MroTKuHwUEH8RDAnHm12EBkdvbQqHLW6bv4LVFpPG+H0b",
+	"LEcc/BKJvSPKayX17oBJS5ti3Nj19vnxPYfL0rK5us37R811nopiTfOVaTOEFtwd/HZWLu+Ug+WVnVza",
+	"/p+iy+uPJCYb0MZfoGcfTj/MnGwUIGnByZycf5h9OLepD8W1Q5M4PiTUXnBOhMrcwwwc86xZ3d3+I7OL",
+	"2I42hakvQ8bN05Q5voZN3XRJqjLILj7a01c7dsteNeJsNjtQgXhc5aFzPwyUH1x75Eyyi8nF7HRswj3C",
+	"pF8scePOnzDOXZutL+p4XdpHla+EyE/qe+BhT1WHLnlFK7Yy24AN3epvbr2Y/PBSVo9JocyYiTtX9iYT",
+	"+qdi2xezb7AssOsqkL0v7gY+Pn0jH3uEzLtr9kQ3v1N6DIMycdmuO5bKMd50U+JXIk44757EnAtfQG47",
+	"uZrtf26u3Yx1djsuD02i/0ouHt5mJrl39ioA3FUmIA91y/uhzYUPgCfQ7ewPR9PvnO18NAtAGCHqT65x",
+	"T9VeTucyVJsvNvmpy0u7NGu/ezpW5F9OURwPir0vArxc1kExXY+4q33PfjN3vbx6hcoFb6xfdTF1qFoe",
+	"HPtzyNaLy09pqvfeh68nX1y3d32J3NchQhxy2/tj3R2dZ/anwnGVcfWR96sxI18LvLHM+CLTn1hkxihZ",
+	"4jrJlMoEJCkV4pam9+OqUeL6F9f3qu4a5mX/45rmLUWYmoPaXngegxQfN1Ffd859fthPjxnXkGKEKqJF",
+	"QWKyBsoq+Vwoz7cu1YbFyBvAkytfQzzYc/cspv39aZ6vS6Bk/nXZ4kGJ6wANXNF3AgcWrt8kAujKwitU",
+	"5EXd5ZH8IzKAJsI1RFXZVtkNRY4vJ7dcMi6zaF/hfVXvTra2UJkqD91fS1wvfJ8pufpCZRmwyHZ/sibt",
+	"jqE9oUJMQXwpxCTQl0JEBozhSppIw0bdP+e2EYafrikmDHKVGNRA81FmX60p/gS5uvHdJhG70Covul/9",
+	"td6bnYVeRx5PhRAeMIENSDxpIB/gXP9Mu7n5OfIDo7+4acw8ct9KxBFTEv76Iha2Zq0s7N96BW36C+An",
+	"IL/DuX5Vag0So7J6ufTs/eZQ7dZsDUKeFFxmJ1RSsTV8PM++cZ2vucwu666vaIzWdxsBk1wrmUV3WuXR",
+	"HvbvUhA8e54jvP2tM7pS232r93VpA81/HuLD171yJgkteLI5Jbvl7r8BAAD//6AQr34vLAAA",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file

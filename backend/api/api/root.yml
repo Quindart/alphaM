@@ -16,3 +16,7 @@ paths:
   /admin/audit-logs: { $ref: paths/admin.yml#/auditLogs }
   /system/ping-analysis: { $ref: paths/system.yml#/pingAnalysis }
   /chat/demo/stream: { $ref: paths/system.yml#/demoStream }
+  /admin/llm-keys: { $ref: paths/llmkeys.yml#/keys }
+  /admin/llm-keys/order: { $ref: paths/llmkeys.yml#/order }
+  /admin/llm-keys/test: { $ref: paths/llmkeys.yml#/test }
+  /admin/llm-keys/{id}: { $ref: paths/llmkeys.yml#/key }

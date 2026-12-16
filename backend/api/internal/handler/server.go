@@ -24,6 +24,8 @@ type Server struct {
 	AuthSvc  *service.Auth
 	Analysis alphamv1.AnalysisServiceClient
 	Log      *slog.Logger
+	Keys     *service.LLMKeys
+	Chat     alphamv1.ChatServiceClient
 }
 
 var _ gen.StrictServerInterface = (*Server)(nil)

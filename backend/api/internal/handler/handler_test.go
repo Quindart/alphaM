@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -20,6 +22,7 @@ import (
 	"github.com/alpham/api/internal/httpx"
 	"github.com/alpham/api/internal/middleware"
 	"github.com/alpham/api/internal/repository"
+	"github.com/alpham/api/internal/secrets"
 	"github.com/alpham/api/internal/service"
 	"github.com/alpham/api/internal/testutil"
 	"github.com/gin-gonic/gin"
@@ -60,12 +63,18 @@ func newEnv(t *testing.T) env {
 	cfg := &config.Config{Env: "dev", AllowedOrigins: []string{"http://localhost"}, AdminEmails: map[string]bool{"boss@x.com": true},
 		SessionTTL: 30 * 24 * time.Hour, SessionMaxAge: 90 * 24 * time.Hour}
 	repo := repository.New(testutil.NewPostgres(t))
+	box, err := secrets.NewBox(base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{9}, 32)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.UploadsDir = t.TempDir()
 	store := auth.NewStore(rdb, cfg.SessionTTL, cfg.SessionMaxAge)
 	s := &Server{
 		Cfg: cfg, Repo: repo, Sessions: store,
 		Google:  auth.NewGoogle(fakeEx{cfg: &oauth2.Config{Endpoint: oauth2.Endpoint{AuthURL: "https://accounts.google.com/auth"}}}, fakeV{}, rdb),
 		AuthSvc: &service.Auth{Repo: repo, Sessions: store, AdminEmails: cfg.AdminEmails},
 		Log:     slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Keys:    &service.LLMKeys{Repo: repo, Box: box, Redis: rdb},
 	}
 	return env{mr: mr, r: NewRouter(s), s: s}
 }
