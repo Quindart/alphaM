@@ -22,3 +22,15 @@ describe("applyRunEvent", () => {
     expect(s.issues).toEqual([{ nodeId: "o", port: "in", message: "thiếu đầu vào bắt buộc" }]);
   });
 });
+
+describe("applyRunEvent per-node run info", () => {
+  it("keeps ms and error per node", () => {
+    let s = initialRun();
+    s = applyRunEvent(s, { event: "node_started", data: { node_id: "v" } });
+    expect(s.nodeRun.v).toEqual({ status: "running" });
+    s = applyRunEvent(s, { event: "node_finished", data: { node_id: "v", status: "error", ms: 5, error: "boom" } });
+    s = applyRunEvent(s, { event: "node_finished", data: { node_id: "n", status: "ok", ms: 3, error: "" } });
+    expect(s.nodeRun.v).toEqual({ status: "error", ms: 5, error: "boom" });
+    expect(s.nodeRun.n).toEqual({ status: "ok", ms: 3 });
+  });
+});

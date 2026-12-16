@@ -3,7 +3,10 @@ import { streamSSE, type SSEEvent } from "@/lib/sse";
 import { customFetch } from "@/lib/api/fetcher";
 import type { GraphIssue } from "../graph/model";
 
+export type NodeRun = { status: "running" | "ok" | "error" | "skipped"; ms?: number; error?: string };
+
 export type RunState = {
+  nodeRun: Record<string, NodeRun>;
   status: "idle" | "running" | "done" | "error" | "cancelled";
   runId: string | null;
   nodeStatus: Record<string, "running" | "ok" | "error" | "skipped">;
@@ -13,7 +16,7 @@ export type RunState = {
   error: string;
 };
 
-export const initialRun = (): RunState => ({ status: "idle", runId: null, nodeStatus: {}, previews: {}, outputs: [], issues: [], error: "" });
+export const initialRun = (): RunState => ({ status: "idle", runId: null, nodeRun: {}, nodeStatus: {}, previews: {}, outputs: [], issues: [], error: "" });
 
 type Data = Record<string, unknown>;
 const obj = (d: unknown): Data => (typeof d === "object" && d !== null ? (d as Data) : {});
@@ -23,11 +26,18 @@ export function applyRunEvent(s: RunState, e: SSEEvent): RunState {
   const d = obj(e.data);
   switch (e.event) {
     case "run": return { ...s, status: "running", runId: String(d.run_id ?? "") };
-    case "node_started": return { ...s, nodeStatus: { ...s.nodeStatus, [String(d.node_id)]: "running" } };
+    case "node_started": {
+      const id = String(d.node_id);
+      return { ...s, nodeStatus: { ...s.nodeStatus, [id]: "running" }, nodeRun: { ...s.nodeRun, [id]: { status: "running" } } };
+    }
     case "node_finished": {
       const id = String(d.node_id);
       const previews = d.preview ? { ...s.previews, [id]: d.preview } : s.previews;
-      return { ...s, previews, nodeStatus: { ...s.nodeStatus, [id]: d.status as RunState["nodeStatus"][string] } };
+      const status = d.status as NodeRun["status"];
+      const run: NodeRun = { status };
+      if (typeof d.ms === "number") run.ms = d.ms;
+      if (typeof d.error === "string" && d.error) run.error = d.error;
+      return { ...s, previews, nodeStatus: { ...s.nodeStatus, [id]: status }, nodeRun: { ...s.nodeRun, [id]: run } };
     }
     case "output": return { ...s, outputs: [...s.outputs, { nodeId: String(d.node_id), block: d.block }] };
     case "invalid": {

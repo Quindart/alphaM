@@ -9,6 +9,10 @@ export type NodeCardData = {
   /** Per-port highlight while a wire is being dragged, keyed `in:<port>` / `out:<port>`. */
   portHighlight?: Record<string, "ok" | "dim">;
   runStatus?: "running" | "ok" | "error" | "skipped";
+  runMs?: number;
+  runError?: string;
+  /** Save/run validation message for this node (422 invalid_graph). */
+  issue?: string;
   onOpen: () => void;
 };
 
@@ -34,15 +38,21 @@ function PortRow({ port, side, wired, highlight }: { port: PortDef; side: "in" |
 }
 
 export function NodeCard({ data, selected }: NodeProps<Node<NodeCardData>>) {
-  const { def, wiredInputs, wiredOutputs, runStatus } = data;
+  const { def, wiredInputs, wiredOutputs, runStatus, issue } = data;
+  const errText = (data.runError ?? "").slice(0, 60);
+  const statusText = runStatus === "ok" && data.runMs !== undefined ? `✓ ${data.runMs} ms` : runStatus ? STATUS_TEXT[runStatus] : "";
+  const bad = runStatus === "error" || Boolean(issue);
   const missingRequired = def.inputs.some((p) => p.required && !wiredInputs.has(p.name));
   return (
     <div onDoubleClick={data.onOpen}
-      className={`min-w-44 rounded-sm border bg-surface p-2 ${selected ? "border-text" : "border-border"} ${missingRequired ? "border-dashed" : ""} ${runStatus === "error" ? "border-2" : ""}`}>
+      className={`min-w-44 rounded-sm border bg-surface p-2 ${selected ? "border-text" : "border-border"} ${missingRequired ? "border-dashed" : ""} ${bad ? "border-2 border-down" : ""} ${runStatus === "running" ? "animate-pulse" : ""} ${runStatus === "skipped" ? "opacity-50" : ""}`}
+      title={data.runError || issue}>
       <div className="flex items-center justify-between text-sm">
         <span>{def.label}</span>
-        {runStatus && <span className="text-xs">{STATUS_TEXT[runStatus]}</span>}
+        {runStatus && <span className="num text-xs">{statusText}</span>}
       </div>
+      {runStatus === "error" && errText && <div className="text-xs text-down">{errText}</div>}
+      {issue && <div role="alert" className="text-xs text-down">⚠ {issue}</div>}
       <div className="flex justify-between gap-3">
         <div>{def.inputs.map((p) => <PortRow key={p.name} port={p} side="in" wired={wiredInputs.has(p.name)} highlight={data.portHighlight?.[`in:${p.name}`]} />)}</div>
         <div>{def.outputs.map((p) => <PortRow key={p.name} port={p} side="out" wired={wiredOutputs.has(p.name)} highlight={data.portHighlight?.[`out:${p.name}`]} />)}</div>

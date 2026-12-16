@@ -7,8 +7,10 @@ import { useAdminGetPipeline, useAdminPatchPipeline, useAdminUpdatePipeline } fr
 import { useNodeCatalog } from "./api/catalog";
 import { Palette } from "./canvas/Palette";
 import { PipelineCanvas } from "./canvas/PipelineCanvas";
-import { fromApiGraph, toApiGraph, validateGraph, type GraphIssue } from "./graph/model";
+import { fromApiGraph, issuesByNode, toApiGraph, validateGraph, type GraphIssue } from "./graph/model";
 import { usePipelineStore } from "./graph/store";
+import { chartSchema } from "../chat/blocks/schemas";
+import { ChartBlock } from "../chat/blocks/chart";
 import { PropertiesPanel } from "./panel/PropertiesPanel";
 import { RunDialog, type ParamSpec } from "./run/RunDialog";
 import { useRunPipeline } from "./run/useRunPipeline";
@@ -28,7 +30,10 @@ function BlockView({ block }: { block: Block }) {
     );
   }
   if (block.type === "text") return <p className="whitespace-pre-wrap text-sm">{String(p.md ?? "")}</p>;
-  // Charts: no chart library yet, so list the points as plain text.
+  if (block.type === "chart") {
+    const parsed = chartSchema.safeParse(p);
+    if (parsed.success) return <ChartBlock p={parsed.data} />;
+  }
   return <pre className="text-xs text-text-muted">{JSON.stringify(p, null, 1)}</pre>;
 }
 
@@ -82,7 +87,9 @@ export function PipelineEditorPage({ id }: { id: string }) {
   const save = () => update.mutate({ id, data: { version, slug: meta.slug, title: meta.title, description: meta.description, graph: toApiGraph(nodes, edges) } });
   const running = run.status === "running";
   const loading = q.isLoading || catalogQ.isLoading;
-  const shownIssues = [...serverIssues, ...(run.status === "error" ? run.issues : [])];
+  const runIssues = useMemo(() => (run.status === "error" ? run.issues : []), [run.status, run.issues]);
+  const shownIssues = useMemo(() => [...serverIssues, ...runIssues], [serverIssues, runIssues]);
+  const canvasIssues = useMemo(() => issuesByNode(shownIssues.map((i) => ({ node_id: i.nodeId, port: i.port, message: i.message }))), [shownIssues]);
   const nodeLabel = (nid: string) => { const n = nodes.find((x) => x.id === nid); return n ? catalogMap.get(n.type)?.label ?? n.type : nid; };
 
   if (q.isError) return <div className="p-6 text-sm text-down">Không tải được pipeline</div>;
@@ -107,12 +114,12 @@ export function PipelineEditorPage({ id }: { id: string }) {
       {issues.length > 0 && <div className="border-b border-border px-3 py-1 text-xs text-down">{issues[0].message}</div>}
       {shownIssues.length > 0 && (
         <ul className="border-b border-border px-3 py-1 text-xs text-down">
-          {shownIssues.map((i, k) => <li key={k}>{nodeLabel(i.nodeId)}: {i.message}</li>)}
+          {shownIssues.map((i, k) => <li key={k}>{nodeLabel(i.nodeId)} ({i.nodeId}): {i.message}</li>)}
         </ul>
       )}
       <div className="flex min-h-0 flex-1">
         <Palette catalog={catalog} />
-        <div className="min-w-0 flex-1"><PipelineCanvas catalog={catalog} onNodeOpen={setProviderOpen} /></div>
+        <div className="min-w-0 flex-1"><PipelineCanvas catalog={catalog} onNodeOpen={setProviderOpen} nodeRun={run.nodeRun} issues={canvasIssues} /></div>
         <div className="w-72 border-l border-border"><PropertiesPanel catalog={catalog} onOpenProvider={setProviderOpen} /></div>
       </div>
       <section aria-label="Kết quả" className="max-h-60 overflow-auto border-t border-border p-3">

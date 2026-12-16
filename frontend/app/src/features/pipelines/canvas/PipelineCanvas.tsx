@@ -11,10 +11,15 @@ import { NodeCard, type NodeCardData } from "./NodeCard";
 import { portHighlight, type Connecting } from "./connectHighlight";
 
 type ViewState = Pick<Node, "measured" | "width" | "height" | "selected"> & { dragPos?: { x: number; y: number } };
+type CanvasProps = {
+  catalog: NodeTypeDef[]; onNodeOpen: (id: string) => void;
+  nodeRun?: Record<string, { status: "running" | "ok" | "error" | "skipped"; ms?: number; error?: string }>;
+  issues?: Record<string, string>;
+};
 const nodeTypes = { pipeline: NodeCard };
 const MIME = "application/alpham-node";
 
-function Inner({ catalog, onNodeOpen }: { catalog: NodeTypeDef[]; onNodeOpen: (id: string) => void }) {
+function Inner({ catalog, onNodeOpen, nodeRun, issues }: CanvasProps) {
   const { nodes, edges, addNode, moveNode, removeSelection, connect, reconnect, select } = usePipelineStore();
   const [connecting, setConnecting] = useState<(Connecting & { ignoreEdge?: string }) | null>(null);
   const { screenToFlowPosition } = useReactFlow();
@@ -41,10 +46,11 @@ function Inner({ catalog, onNodeOpen }: { catalog: NodeTypeDef[]; onNodeOpen: (i
       }
       return [{
         id: n.id, type: "pipeline", position: n.position,
-        data: { def, wiredInputs: ins.get(n.id) ?? new Set(), wiredOutputs: outs.get(n.id) ?? new Set(), portHighlight: hl, onOpen: () => onNodeOpen(n.id) },
+        data: { def, wiredInputs: ins.get(n.id) ?? new Set(), wiredOutputs: outs.get(n.id) ?? new Set(), portHighlight: hl, onOpen: () => onNodeOpen(n.id),
+          runStatus: nodeRun?.[n.id]?.status, runMs: nodeRun?.[n.id]?.ms, runError: nodeRun?.[n.id]?.error, issue: issues?.[n.id] },
       }];
     });
-  }, [nodes, edges, catalogMap, onNodeOpen, connecting]);
+  }, [nodes, edges, catalogMap, onNodeOpen, connecting, nodeRun, issues]);
 
   const baseEdges = useMemo<Edge[]>(
     () => edges.map((e) => ({ id: e.id, source: e.from.node, target: e.to.node, sourceHandle: e.from.port, targetHandle: e.to.port })),
@@ -117,6 +123,6 @@ function Inner({ catalog, onNodeOpen }: { catalog: NodeTypeDef[]; onNodeOpen: (i
   );
 }
 
-export function PipelineCanvas(props: { catalog: NodeTypeDef[]; onNodeOpen: (id: string) => void }) {
+export function PipelineCanvas(props: CanvasProps) {
   return <ReactFlowProvider><Inner {...props} /></ReactFlowProvider>;
 }

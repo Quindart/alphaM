@@ -67,3 +67,11 @@ describe("api conversion", () => {
     expect(fromApiGraph(api)).toEqual({ nodes, edges });
   });
 });
+
+import { issuesByNode } from "./model";
+describe("issuesByNode", () => {
+  it("maps 422 errors to one message per node id", () => {
+    expect(issuesByNode([{ node_id: "a", port: "in", message: "m1" }, { node_id: "b", message: "m2" }, { node_id: "a", port: "x", message: "m3" }]))
+      .toEqual({ a: "m1; m3", b: "m2" });
+  });
+});

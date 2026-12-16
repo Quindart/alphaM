@@ -85,3 +85,10 @@ export function fromApiGraph(raw: unknown): { nodes: NodeInstance[]; edges: Wire
     edges: (g.edges ?? []).map((e) => ({ id: e.id, from: e.from, to: e.to })),
   };
 }
+
+/** Maps a 422 invalid_graph `errors` array to one message per node id (first message wins, extras are appended). */
+export function issuesByNode(errs: Array<{ node_id: string; port?: string; message: string }>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const e of errs) out[e.node_id] = out[e.node_id] ? `${out[e.node_id]}; ${e.message}` : e.message;
+  return out;
+}
