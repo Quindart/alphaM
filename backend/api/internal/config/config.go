@@ -5,6 +5,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/alpham/api/internal/secrets"
 )
 
 type Config struct {
@@ -23,6 +25,9 @@ type Config struct {
 	SessionTTL         time.Duration
 	SessionMaxAge      time.Duration
 	CookieSecure       bool
+	MasterKey          string
+	InternalGRPCToken  string
+	UploadsDir         string
 }
 
 func env(k, def string) string {
@@ -58,6 +63,9 @@ func Load() (*Config, error) {
 		AnalysisGRPCAddr:   env("ANALYSIS_GRPC_ADDR", "analysis:50051"),
 		SessionTTL:         30 * 24 * time.Hour,
 		SessionMaxAge:      90 * 24 * time.Hour,
+		MasterKey:          env("INTEGRATIONS_MASTER_KEY", ""),
+		InternalGRPCToken:  env("INTERNAL_GRPC_TOKEN", ""),
+		UploadsDir:         env("UPLOADS_DIR", "data/uploads"),
 	}
 	for _, e := range splitList(env("ADMIN_EMAILS", "")) {
 		c.AdminEmails[strings.ToLower(e)] = true
@@ -74,6 +82,12 @@ func Load() (*Config, error) {
 		if c.GoogleClientID == "" || c.GoogleClientSecret == "" || c.GoogleRedirectURL == "" {
 			return nil, errors.New("GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URL are required when APP_ENV is " + c.Env)
 		}
+		if c.MasterKey == "" {
+			return nil, errors.New("INTEGRATIONS_MASTER_KEY is required when APP_ENV is " + c.Env)
+		}
+		if len(c.InternalGRPCToken) < 32 {
+			return nil, errors.New("INTERNAL_GRPC_TOKEN (>= 32 chars) is required when APP_ENV is " + c.Env)
+		}
 	default:
 		return nil, errors.New("APP_ENV must be one of dev, test, staging, prod")
 	}
@@ -82,6 +96,11 @@ func Load() (*Config, error) {
 	}
 	if c.RedisURL == "" {
 		return nil, errors.New("REDIS_URL is required")
+	}
+	if c.MasterKey != "" {
+		if _, err := secrets.NewBox(c.MasterKey); err != nil {
+			return nil, err
+		}
 	}
 	return c, nil
 }

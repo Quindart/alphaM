@@ -1,6 +1,8 @@
 package config
 
 import (
+	"encoding/base64"
+	"strings"
 	"testing"
 	"time"
 )
@@ -48,6 +50,8 @@ func setBase(t *testing.T, appEnv string) {
 	t.Setenv("GOOGLE_CLIENT_ID", "id")
 	t.Setenv("GOOGLE_CLIENT_SECRET", "secret")
 	t.Setenv("GOOGLE_REDIRECT_URL", "https://alpham.example/api/v1/auth/google/callback")
+	t.Setenv("INTEGRATIONS_MASTER_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	t.Setenv("INTERNAL_GRPC_TOKEN", strings.Repeat("t", 32))
 }
 
 func TestLoadRejectsUnknownEnv(t *testing.T) {
@@ -84,5 +88,48 @@ func TestLoadStrictInStagingAndProd(t *testing.T) {
 		if err != nil || !c.CookieSecure {
 			t.Fatalf("%s: %v secure=%v", e, err, c != nil && c.CookieSecure)
 		}
+	}
+}
+
+func setProdChatEnv(t *testing.T) {
+	t.Setenv("APP_ENV", "prod")
+	t.Setenv("DATABASE_URL_API", "postgres://x")
+	t.Setenv("REDIS_URL", "redis://x")
+	t.Setenv("ALLOWED_ORIGINS", "https://alpham.example")
+	t.Setenv("GOOGLE_CLIENT_ID", "id")
+	t.Setenv("GOOGLE_CLIENT_SECRET", "secret")
+	t.Setenv("GOOGLE_REDIRECT_URL", "https://alpham.example/cb")
+}
+
+func TestLoadProdRequiresChatSecrets(t *testing.T) {
+	setProdChatEnv(t)
+	good := base64.StdEncoding.EncodeToString(make([]byte, 32))
+	t.Setenv("INTEGRATIONS_MASTER_KEY", "")
+	t.Setenv("INTERNAL_GRPC_TOKEN", strings.Repeat("t", 32))
+	if _, err := Load(); err == nil {
+		t.Fatal("missing master key must fail in prod")
+	}
+	t.Setenv("INTEGRATIONS_MASTER_KEY", good)
+	t.Setenv("INTERNAL_GRPC_TOKEN", "short")
+	if _, err := Load(); err == nil {
+		t.Fatal("short internal token must fail in prod")
+	}
+	t.Setenv("INTERNAL_GRPC_TOKEN", strings.Repeat("t", 32))
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.MasterKey != good || c.UploadsDir != "data/uploads" {
+		t.Fatalf("fields: %q %q", c.MasterKey, c.UploadsDir)
+	}
+}
+
+func TestLoadRejectsMalformedMasterKey(t *testing.T) {
+	t.Setenv("APP_ENV", "dev")
+	t.Setenv("DATABASE_URL_API", "postgres://x")
+	t.Setenv("REDIS_URL", "redis://x")
+	t.Setenv("INTEGRATIONS_MASTER_KEY", "not-base64!!")
+	if _, err := Load(); err == nil {
+		t.Fatal("malformed master key must fail")
 	}
 }
