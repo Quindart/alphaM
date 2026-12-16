@@ -18,7 +18,7 @@ MAX_MULTI = 8
 
 def compatible(out_type: str, in_type: str) -> bool:
     if in_type == ANY:
-        return out_type != PARAMS
+        return True
     if in_type == TABLE:
         return out_type in TABULAR
     return out_type == in_type

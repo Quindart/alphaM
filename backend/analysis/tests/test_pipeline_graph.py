@@ -36,7 +36,7 @@ def g(nodes, edges):
 
 def test_compatible():
     assert compatible(QUOTES, TABLE) and compatible(CANDLES, ANY) and compatible(TABLE, TABLE)
-    assert not compatible(QUOTES, CANDLES) and not compatible(TEXT, TABLE) and not compatible("params", ANY)
+    assert not compatible(QUOTES, CANDLES) and not compatible(TEXT, TABLE) and compatible("params", ANY)
 
 
 def test_valid_graph_and_layers():
