@@ -113,16 +113,15 @@ function Pie({ p, H }: { p: ChartPayload; H: number }) {
   const total = pts.reduce((a, pt) => a + pt.y, 0) || 1;
   const r = H / 2 - 12;
   const c = { x: W / 2, y: H / 2 };
-  let a0 = -Math.PI / 2;
+  const angles = pts.reduce<number[]>((acc, pt) => [...acc, acc[acc.length - 1] + (pt.y / total) * Math.PI * 2], [-Math.PI / 2]);
   return (
     <g>
       {pts.map((pt, i) => {
-        const a1 = a0 + (pt.y / total) * Math.PI * 2;
+        const a0 = angles[i], a1 = angles[i + 1];
         const large = a1 - a0 > Math.PI ? 1 : 0;
         const d = pts.length === 1
           ? `M${c.x - r},${c.y} a${r},${r} 0 1,0 ${2 * r},0 a${r},${r} 0 1,0 ${-2 * r},0`
           : `M${c.x},${c.y} L${c.x + r * Math.cos(a0)},${c.y + r * Math.sin(a0)} A${r},${r} 0 ${large} 1 ${c.x + r * Math.cos(a1)},${c.y + r * Math.sin(a1)} Z`;
-        a0 = a1;
         return <path key={i} d={d} fill={GRAYS[i % GRAYS.length]} stroke="#0b0b0b"><title>{`${pt.x}: ${fmtNum(pt.y)}`}</title></path>;
       })}
     </g>
