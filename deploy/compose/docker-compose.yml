@@ -11,6 +11,8 @@ x-api-env: &api-env
   REDIS_URL: redis://redis:6379/0
   ANALYSIS_GRPC_ADDR: analysis:50051
   INTEGRATIONS_MASTER_KEY: ${INTEGRATIONS_MASTER_KEY:?INTEGRATIONS_MASTER_KEY is required}
+  INTERNAL_GRPC_TOKEN: ${INTERNAL_GRPC_TOKEN:?INTERNAL_GRPC_TOKEN is required}
+  UPLOADS_DIR: /data/uploads
 
 services:
   postgres:
@@ -59,8 +61,11 @@ services:
     environment:
       DATABASE_URL_ANALYSIS: postgresql+psycopg://alpham_analysis:${ALPHAM_ANALYSIS_DB_PASSWORD:?ALPHAM_ANALYSIS_DB_PASSWORD is required}@postgres:5432/alpham
       API_GRPC_ADDR: api:50052
+      REDIS_URL: redis://redis:6379/0
+      INTERNAL_GRPC_TOKEN: ${INTERNAL_GRPC_TOKEN:?INTERNAL_GRPC_TOKEN is required}
     depends_on:
       migrate-analysis: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/readyz')"]
       interval: 10s
@@ -71,6 +76,7 @@ services:
     restart: unless-stopped
     mem_limit: 256m
     environment: *api-env
+    volumes: [uploads:/data/uploads]
     healthcheck: { test: ["CMD", "/server", "healthcheck"], interval: 10s, timeout: 5s, retries: 30 }
     depends_on:
       migrate-api: { condition: service_completed_successfully }
@@ -91,3 +97,4 @@ networks:
 volumes:
   pgdata: {}
   redisdata: {}
+  uploads: {}

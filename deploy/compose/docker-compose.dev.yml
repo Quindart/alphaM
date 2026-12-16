@@ -31,17 +31,22 @@ services:
       REDIS_URL: redis://redis:6379/0
       ANALYSIS_GRPC_ADDR: analysis:50051
       ALLOWED_ORIGINS: http://localhost
+      UPLOADS_DIR: /data/uploads
+    volumes: [uploads:/data/uploads]
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
   analysis:
     profiles: ["full"]
     build: { context: ../../backend/analysis }
+    env_file: ../../.env
     environment:
       DATABASE_URL_ANALYSIS: postgresql+psycopg://alpham_analysis:alpham_analysis@postgres:5432/alpham
       API_GRPC_ADDR: api:50052
+      REDIS_URL: redis://redis:6379/0
     depends_on:
       postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/readyz')"]
       interval: 5s
@@ -54,3 +59,4 @@ services:
 volumes:
   pgdata: {}
   redisdata: {}
+  uploads: {}
