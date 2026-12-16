@@ -6,8 +6,10 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/alpham/api/internal/repository"
@@ -214,5 +216,41 @@ func TestIntegrationsConcurrentSaveKeepsBoth(t *testing.T) {
 	}
 	if v.Config["source"] != "VCI" || v.Config["rate_limit_per_s"] != float64(7) {
 		t.Fatalf("lost update: %v", v.Config)
+	}
+}
+
+func TestIntegrationsTrimLast4AndRuneTruncation(t *testing.T) {
+	s, _ := newIntegrations(t)
+	ctx := context.Background()
+	v, err := s.Save(ctx, "ssi_fastconnect", "", SaveInput{Secrets: map[string]*string{
+		"consumer_id": str("  abc12345  "), "private_key": str(" \n\t ")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.State != "needs_key" || v.SecretLast4["consumer_id"] != "2345" || v.SecretLast4["private_key"] != "" {
+		t.Fatalf("trim: %+v", v)
+	}
+	plain, err := s.PlainAll(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range plain {
+		if p.ID == "ssi_fastconnect" && p.Config["consumer_id"] != "abc12345" {
+			t.Fatalf("stored not trimmed: %q", p.Config["consumer_id"])
+		}
+	}
+	v, err = s.Save(ctx, "ssi_fastconnect", "", SaveInput{Secrets: map[string]*string{"consumer_id": str("abcd")}})
+	if err != nil || v.SecretLast4["consumer_id"] != "" {
+		t.Fatalf("short last4: %v %+v", err, v)
+	}
+	msg := strings.Repeat("Lỗi kết nối ", 100)
+	if err := s.RecordHealth(ctx, "vnstock", false, 0, msg); err != nil {
+		t.Fatal(err)
+	}
+	views, _ := s.List(ctx)
+	for _, w := range views {
+		if w.Row.ID == "vnstock" && (!utf8.ValidString(w.Row.LastError) || utf8.RuneCountInString(w.Row.LastError) > 300 || w.Row.LastError == "") {
+			t.Fatalf("health msg: %q", w.Row.LastError)
+		}
 	}
 }

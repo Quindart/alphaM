@@ -192,8 +192,8 @@ func (s *Pipelines) StartRun(ctx context.Context, p db.Pipeline, trigger, userID
 }
 
 func (s *Pipelines) FinishRun(ctx context.Context, runID pgtype.UUID, status string, nodes []byte, errMsg string) error {
-	if len(errMsg) > 300 {
-		errMsg = errMsg[:300]
+	if r := []rune(errMsg); len(r) > 300 {
+		errMsg = string(r[:300])
 	}
 	if len(nodes) == 0 {
 		nodes = []byte("{}")

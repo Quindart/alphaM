@@ -129,7 +129,9 @@ func (s *Server) AdminRunPipeline(ctx context.Context, req gen.AdminRunPipelineR
 		ParamsJson: string(params), Trigger: "manual"})
 	if err != nil {
 		done()
-		_ = s.PipelineSvc.FinishRun(c, run.ID, "error", nil, "không gọi được analysis")
+		fctx, fcancel := context.WithTimeout(context.Background(), 5*time.Second)
+		_ = s.PipelineSvc.FinishRun(fctx, run.ID, "error", nil, "không gọi được analysis")
+		fcancel()
 		return s.unavailable(c, err), nil
 	}
 	s.audit(c, sess.UserID, "pipeline.run", req.Id.String(), map[string]any{"run_id": runKey})

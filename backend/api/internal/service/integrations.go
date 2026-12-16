@@ -262,11 +262,15 @@ func merge(sc ProviderSchema, current map[string]any, in SaveInput) (map[string]
 		if !ok || !isSecret(f.Type) {
 			return nil, nil, &ConfigError{Field: k, Msg: "không phải trường bí mật"}
 		}
-		if v != nil && *v == "" {
-			continue
-		}
-		if v != nil && len(*v) > maxSecretLen {
-			return nil, nil, &ConfigError{Field: k, Msg: "quá dài"}
+		if v != nil {
+			t := strings.TrimSpace(*v)
+			if t == "" {
+				continue
+			}
+			if len(t) > maxSecretLen {
+				return nil, nil, &ConfigError{Field: k, Msg: "quá dài"}
+			}
+			v = &t
 		}
 		changes[k] = v
 	}
@@ -275,8 +279,8 @@ func merge(sc ProviderSchema, current map[string]any, in SaveInput) (map[string]
 
 func last4(s string) string {
 	r := []rune(strings.TrimSpace(s))
-	if len(r) <= 4 {
-		return string(r)
+	if len(r) < 8 {
+		return ""
 	}
 	return string(r[len(r)-4:])
 }
@@ -444,8 +448,8 @@ func (s *Integrations) RecordHealth(ctx context.Context, id string, ok bool, lat
 	if !ok {
 		health = "error"
 	}
-	if len(msg) > 300 {
-		msg = msg[:300]
+	if r := []rune(msg); len(r) > 300 {
+		msg = string(r[:300])
 	}
 	lat := pgtype.Int4{Int32: latencyMs, Valid: ok}
 	return s.Repo.Q.RecordProviderHealth(ctx, db.RecordProviderHealthParams{ID: id, Health: health,

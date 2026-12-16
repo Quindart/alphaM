@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/alpham/api/internal/repository"
+	"github.com/alpham/api/internal/repository/db"
 	"github.com/alpham/api/internal/testutil"
 	"github.com/redis/go-redis/v9"
 )
@@ -70,5 +73,25 @@ func TestPipelinesCRUD(t *testing.T) {
 	}
 	if _, err := p.Get(ctx, row.ID); !errors.Is(err, ErrPipelineNotFound) {
 		t.Fatalf("after delete: %v", err)
+	}
+}
+
+func TestFinishRunTruncatesOnRuneBoundary(t *testing.T) {
+	ctx := context.Background()
+	p := newPipelines(t, func(context.Context, []byte) ([]GraphErr, error) { return nil, nil })
+	row, err := p.Create(ctx, "", PipelineInput{Slug: "vn_run", Title: "x", Graph: json.RawMessage(okGraph)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err := p.StartRun(ctx, row, "manual", "", []byte(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.FinishRun(ctx, run.ID, "error", nil, strings.Repeat("Lỗi phân tích ", 100)); err != nil {
+		t.Fatal(err)
+	}
+	runs, err := p.Repo.Q.ListPipelineRuns(ctx, db.ListPipelineRunsParams{PipelineID: row.ID, Lim: 5})
+	if err != nil || len(runs) != 1 || !utf8.ValidString(runs[0].Error) || utf8.RuneCountInString(runs[0].Error) > 300 || runs[0].Error == "" {
+		t.Fatalf("runs: %v %+v", err, runs)
 	}
 }

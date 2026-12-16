@@ -175,3 +175,21 @@ func TestPipelineRunAdminOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestRunPipelineEarlyErrorRecordsRun(t *testing.T) {
+	e := newEnv(t)
+	e.s.Pipelines = &fakePipelines{run: func(context.Context, *alphamv1.RunPipelineRequest) (grpc.ServerStreamingClient[alphamv1.PipelineEvent], error) {
+		return nil, status.Error(codes.Unavailable, "down")
+	}}
+	admin := e.login(t, "a1", "boss@x.com")
+	w := e.call("POST", "/api/v1/admin/pipelines", admin, `{"slug":"brief","title":"Bản tin","graph":{"nodes":[{"id":"o","type":"out_text"}],"edges":[]}}`)
+	var p struct{ Id string }
+	_ = json.Unmarshal(w.Body.Bytes(), &p)
+	if w = e.call("POST", "/api/v1/admin/pipelines/"+p.Id+"/run", admin, `{}`); w.Code != 502 {
+		t.Fatalf("run: %d %s", w.Code, w.Body)
+	}
+	w = e.call("GET", "/api/v1/admin/pipelines/"+p.Id+"/runs", admin, "")
+	if !strings.Contains(w.Body.String(), `"status":"error"`) {
+		t.Fatalf("run row: %s", w.Body)
+	}
+}
