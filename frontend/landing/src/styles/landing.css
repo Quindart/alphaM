@@ -25,7 +25,7 @@ body {
   color: var(--text);
   font: 15px/1.6 var(--sans);
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  /* no overflow-x here: html clips instead, so body never becomes a scroll container (that breaks sticky) */
 }
 img { display: block; }
 a { color: inherit; }
@@ -165,7 +165,7 @@ h2 { margin-top: 16px; font-size: clamp(32px, 4.6vw, 60px); line-height: 1.05; l
 .note { text-align: center; font-size: 11px; color: var(--disabled); margin-top: 24px; }
 
 /* ---------- perspective stage ---------- */
-.perspective { padding: 160px 0 120px; }
+.perspective { padding: 160px 0 120px; overflow-x: clip; }
 .stage { --p: 0; perspective: 1600px; height: clamp(420px, 60vw, 640px); margin-top: 64px; }
 .stage-inner {
   position: relative; width: min(1100px, 92vw); height: 100%; margin: 0 auto; transform-style: preserve-3d;
