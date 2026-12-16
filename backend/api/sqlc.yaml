@@ -41,3 +41,11 @@ sql:
           core_message_feedback: MessageFeedback
           core_chat_attachment: ChatAttachment
           core_chat_attachments: ChatAttachment
+          core_integration_provider: IntegrationProvider
+          core_integration_providers: IntegrationProvider
+          core_integration_secret: IntegrationSecret
+          core_integration_secrets: IntegrationSecret
+          core_pipeline: Pipeline
+          core_pipelines: Pipeline
+          core_pipeline_run: PipelineRun
+          core_pipeline_runs: PipelineRun

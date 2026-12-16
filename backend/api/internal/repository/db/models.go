@@ -252,6 +252,30 @@ type Conversation struct {
 	UpdatedAt pgtype.Timestamptz
 }
 
+type IntegrationProvider struct {
+	ID            string
+	Label         string
+	Category      string
+	Schema        []byte
+	Config        []byte
+	Enabled       bool
+	Health        string
+	LastCheckedAt pgtype.Timestamptz
+	LastLatencyMs pgtype.Int4
+	LastError     string
+	UpdatedBy     pgtype.UUID
+	UpdatedAt     pgtype.Timestamptz
+}
+
+type IntegrationSecret struct {
+	ProviderID string
+	Field      string
+	Ciphertext []byte
+	Nonce      []byte
+	Last4      string
+	UpdatedAt  pgtype.Timestamptz
+}
+
 type LLMKey struct {
 	ID            pgtype.UUID
 	Provider      string
@@ -303,6 +327,34 @@ type MessageFeedback struct {
 	Rating    int16
 	Comment   string
 	CreatedAt pgtype.Timestamptz
+}
+
+type Pipeline struct {
+	ID             pgtype.UUID
+	Slug           string
+	Title          string
+	Description    string
+	EnabledForChat bool
+	Graph          []byte
+	Version        int32
+	UpdatedBy      pgtype.UUID
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+}
+
+type PipelineRun struct {
+	ID              pgtype.UUID
+	PipelineID      pgtype.UUID
+	PipelineVersion int32
+	Trigger         string
+	ConversationID  pgtype.UUID
+	UserID          pgtype.UUID
+	Params          []byte
+	Status          string
+	NodeResults     []byte
+	Error           string
+	StartedAt       pgtype.Timestamptz
+	FinishedAt      pgtype.Timestamptz
 }
 
 type User struct {
