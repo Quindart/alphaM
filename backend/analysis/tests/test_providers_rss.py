@@ -68,3 +68,26 @@ def test_stubs_need_keys_and_are_not_supported_yet():
         s.health()
     assert {f.key for f in DnseProvider.schema.fields} == {"api_key", "api_secret", "account"}
     assert SsiFastConnectProvider.schema.to_json()["fields"][2]["type"] == "secret_multiline"
+
+
+def test_markup_stripped_and_only_http_links_kept():
+    body = b"""<?xml version="1.0"?><rss><channel>
+<item><title>&lt;b&gt;HPG&lt;/b&gt;  tang   manh</title><link>https://x/ok</link></item>
+<item><title>Bad js</title><link>javascript:alert(1)</link></item>
+<item><title>Bad data</title><link>data:text/html,x</link></item>
+<item><title>Bad file</title><link>file:///etc/passwd</link></item>
+</channel></rss>"""
+    p, _ = make(body=body)
+    rows = p.news([], 10).rows
+    assert [r["url"] for r in rows] == ["https://x/ok"]
+    assert rows[0]["title"] == "HPG tang manh"
+
+
+def test_stub_data_methods_raise_provider_error():
+    for stub in (SsiFastConnectProvider(), DnseProvider()):
+        with pytest.raises(ProviderError):
+            stub.quotes(["HPG"])
+        with pytest.raises(ProviderError):
+            stub.candles(["HPG"], 30)
+        with pytest.raises(ProviderError):
+            stub.news(["HPG"], 5)

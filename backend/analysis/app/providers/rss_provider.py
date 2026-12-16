@@ -7,6 +7,7 @@ from collections.abc import Callable
 from datetime import UTC
 from email.utils import parsedate_to_datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 from defusedxml import ElementTree
@@ -18,7 +19,20 @@ from app.providers.base import BaseProvider, Field, ProviderError, ProviderSchem
 DEFAULT_FEEDS = ("https://cafef.vn/thi-truong-chung-khoan.rss", "https://vietstock.vn/830/chung-khoan/co-phieu.rss")
 MAX_FEED_BYTES = 2 * 1024 * 1024
 _TAG = re.compile(r"<[^>]+>")
+_SPACE = re.compile(r"\s+")
 _WORD = re.compile(r"\b[A-Z0-9]{3}\b")
+
+
+def _clean(text: str, cap: int) -> str:
+    return _SPACE.sub(" ", _TAG.sub("", text)).strip()[:cap]
+
+
+def _safe_link(link: str) -> str:
+    try:
+        parts = urlsplit(link)
+    except ValueError:
+        return ""
+    return link if parts.scheme in ("http", "https") and parts.netloc else ""
 
 
 def _http_get(url: str, timeout: float) -> bytes:
@@ -54,8 +68,8 @@ class RssProvider(BaseProvider):
             raise ProviderError(f"không đọc được feed {url[:80]}") from e
         items: list[dict[str, Any]] = []
         for it in root.iter("item"):
-            link = (it.findtext("link") or "").strip()
-            title = (it.findtext("title") or "").strip()
+            link = _safe_link((it.findtext("link") or "").strip())
+            title = _clean(it.findtext("title") or "", 300)
             if not link or not title:
                 continue
             published = ""
@@ -65,8 +79,8 @@ class RssProvider(BaseProvider):
                     published = parsedate_to_datetime(raw_date).astimezone(UTC).isoformat()
                 except (TypeError, ValueError):
                     published = ""
-            summary = _TAG.sub("", it.findtext("description") or "").strip()[:500]
-            items.append({"title": title[:300], "url": link, "source": url, "published_at": published,
+            summary = _clean(it.findtext("description") or "", 500)
+            items.append({"title": title, "url": link, "source": url, "published_at": published,
                           "summary": summary})
         return items
 
