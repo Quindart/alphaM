@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"github.com/alpham/api/internal/chat"
 	"io"
 	"log/slog"
 	"net/http"
@@ -76,6 +77,7 @@ func newEnv(t *testing.T) env {
 		AuthSvc: &service.Auth{Repo: repo, Sessions: store, AdminEmails: cfg.AdminEmails},
 		Log:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Keys:    &service.LLMKeys{Repo: repo, Box: box, Redis: rdb},
+		Streams: chat.NewRegistry(),
 	}
 	return env{mr: mr, r: NewRouter(s), s: s}
 }

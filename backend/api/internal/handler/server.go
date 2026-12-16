@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"github.com/alpham/api/internal/chat"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -26,6 +27,7 @@ type Server struct {
 	Log      *slog.Logger
 	Keys     *service.LLMKeys
 	Chat     alphamv1.ChatServiceClient
+	Streams  *chat.Registry
 }
 
 var _ gen.StrictServerInterface = (*Server)(nil)
