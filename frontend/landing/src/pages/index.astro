@@ -1,31 +1,299 @@
 ---
+import "@fontsource/poppins/300.css";
 import "@fontsource/poppins/400.css";
 import "@fontsource/poppins/500.css";
+import "@fontsource/poppins/600.css";
+import "@fontsource/roboto-mono/400.css";
+import "@fontsource/roboto-mono/500.css";
+import "../styles/landing.css";
+
+const LOGIN = "/api/v1/auth/google/login?redirect_to=/app";
+
+// Illustrative prices only (marked as such on the page): reference, last.
+const tickers: [string, number, number][] = [
+  ["VNM", 61.2, 62.0], ["FPT", 128.5, 131.4], ["HPG", 26.9, 26.4], ["MWG", 58.3, 59.1], ["VCB", 91.0, 90.2],
+  ["TCB", 24.6, 25.3], ["SSI", 33.1, 32.6], ["VHM", 42.5, 43.8], ["MSN", 74.0, 73.1], ["ACB", 25.8, 26.2],
+  ["GAS", 68.4, 69.0], ["DGC", 104.2, 101.9], ["MBB", 23.5, 23.9], ["VIC", 44.1, 43.6],
+];
+const pct = (r: number, c: number) => ((c - r) / r) * 100;
+const fmt = (n: number) => n.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+
+const features = [
+  { k: "01", t: "Toàn cảnh thị trường", d: "Độ rộng thị trường, dòng tiền theo ngành và nhóm cổ phiếu dẫn dắt trên HOSE, HNX, UPCOM — gom vào một màn hình thay vì mười tab." },
+  { k: "02", t: "Lọc theo chiến lược swing", d: "Bộ chiến lược dựa trên quy tắc cho nhịp 2–6 tuần: tích lũy nền giá, phá vỡ có khối lượng, kéo ngược về hỗ trợ. Mỗi mã đạt chuẩn đều nói rõ vì sao." },
+  { k: "03", t: "Chấm điểm rủi ro", d: "Thanh khoản, biến động, khoảng cách tới hỗ trợ và rủi ro thị trường chung được quy về một điểm số dễ đọc — trước khi bạn đặt lệnh." },
+  { k: "04", t: "Kế hoạch giao dịch", d: "Vùng mua, điểm cắt lỗ, hai mức chốt lời và khối lượng theo mức rủi ro bạn chấp nhận. Kỷ luật được viết ra trước, không phải nghĩ ra lúc thị trường chạy." },
+  { k: "05", t: "Nhật ký & kiểm định", d: "Ghi lại từng lệnh, so với kế hoạch ban đầu và kiểm định chiến lược trên dữ liệu lịch sử với phí, thuế và biên độ giá Việt Nam." },
+];
+
+const steps = [
+  { t: "Dữ liệu", d: "Giá, khối lượng, tin tức và báo cáo tài chính được thu thập và làm sạch." },
+  { t: "Phân tích", d: "Chiến lược và mô hình rủi ro chạy trên toàn bộ danh sách mã." },
+  { t: "Kế hoạch", d: "Mỗi cơ hội có điểm vào, cắt lỗ, chốt lời cụ thể." },
+  { t: "Nhật ký", d: "Kết quả quay lại cải thiện chiến lược ở vòng sau." },
+];
 ---
 <html lang="vi">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="AlphaM — nền tảng phân tích swing trading cho thị trường chứng khoán Việt Nam: lọc chiến lược, chấm điểm rủi ro, kế hoạch giao dịch và trợ lý AI." />
+    <meta name="theme-color" content="#0b0b0b" />
     <link rel="icon" href="/logo.png" />
     <title>AlphaM — phân tích swing trading thị trường Việt Nam</title>
   </head>
   <body>
-    <header>
-      <img src="/logo.png" alt="AlphaM" width="24" height="24" />
-      <a class="cta" href="/api/v1/auth/google/login?redirect_to=/app">Đăng nhập</a>
+    <div class="progress" aria-hidden="true"></div>
+    <div class="grain" aria-hidden="true"></div>
+    <div class="cursor-glow" aria-hidden="true"></div>
+
+    <header class="nav" data-nav>
+      <a href="#top" class="brand" aria-label="AlphaM — về đầu trang">
+        <img src="/logo.png" alt="" width="22" height="22" />
+        <span>AlphaM</span>
+      </a>
+      <nav aria-label="Mục chính">
+        <a href="#goc-nhin">Góc nhìn</a>
+        <a href="#tinh-nang">Tính năng</a>
+        <a href="#quy-trinh">Quy trình</a>
+        <a href="#tro-ly">Trợ lý AI</a>
+      </nav>
+      <a class="btn btn-primary btn-sm" href={LOGIN}>Đăng nhập</a>
     </header>
-    <main>
-      <img class="hero" src="/alpham-bg.png" alt="AlphaM" />
-      <p>Nền tảng nội bộ: lọc cổ phiếu theo chiến lược swing, chấm điểm rủi ro, kế hoạch giao dịch và trợ lý AI.</p>
-      <p class="muted">Thông tin tham khảo, không phải khuyến nghị đầu tư.</p>
+
+    <main id="top">
+      <!-- HERO -->
+      <section class="hero" aria-labelledby="hero-title">
+        <canvas class="rain" data-rain aria-hidden="true"></canvas>
+        <div class="hero-fade" aria-hidden="true"></div>
+        <div class="hero-inner">
+          <h1 id="hero-title" class="hero-title" data-split>Biến dữ liệu thị trường thành kế hoạch giao dịch.</h1>
+          <p class="hero-sub reveal" style="--d: 0.5s">
+            AlphaM lọc cổ phiếu theo chiến lược, chấm điểm rủi ro và viết sẵn kế hoạch vào — cắt lỗ — chốt lời,
+            với trợ lý AI đọc dữ liệu cùng bạn.
+          </p>
+          <div class="hero-cta reveal" style="--d: 0.65s">
+            <a class="btn btn-primary magnetic" href={LOGIN}><span>Bắt đầu với Google</span><span class="arrow">→</span></a>
+            <a class="btn btn-ghost" href="#goc-nhin">Xem cách hoạt động</a>
+          </div>
+          <dl class="hero-facts reveal" style="--d: 0.8s">
+            <div><dt>Nhịp giao dịch</dt><dd class="mono">2–6 tuần</dd></div>
+            <div><dt>Sàn</dt><dd class="mono">HOSE · HNX · UPCOM</dd></div>
+            <div><dt>Mỗi kế hoạch có</dt><dd class="mono">Vào · Cắt lỗ · Chốt lời</dd></div>
+          </dl>
+        </div>
+        <a href="#goc-nhin" class="scroll-hint" aria-label="Cuộn xuống"><span></span></a>
+      </section>
+
+      <!-- TICKER -->
+      <section class="ticker" aria-label="Bảng giá minh họa">
+        <div class="ticker-track" data-ticker>
+          {[0, 1].map((dup) => (
+            <ul aria-hidden={dup === 1 ? "true" : undefined}>
+              {tickers.map(([s, r, c]) => {
+                const p = pct(r, c);
+                return (
+                  <li class={p >= 0 ? "up" : "down"}>
+                    <span class="sym">{s}</span>
+                    <span class="mono px" data-px={c}>{fmt(c)}</span>
+                    <span class="mono chg">{p >= 0 ? "▲" : "▼"} {Math.abs(p).toFixed(2)}%</span>
+                  </li>
+                );
+              })}
+            </ul>
+          ))}
+        </div>
+        <span class="ticker-note">Giá minh họa</span>
+      </section>
+
+      <!-- PERSPECTIVES (3D) -->
+      <section id="goc-nhin" class="perspective" data-stage aria-labelledby="pv-title">
+        <div class="section-head">
+          <p class="kicker reveal">Một nền tảng · nhiều góc nhìn</p>
+          <h2 id="pv-title" class="reveal" style="--d: .1s">Nhìn cùng một mã<br /><span class="dim">từ mọi phía trước khi xuống tiền.</span></h2>
+        </div>
+        <div class="stage" aria-hidden="true">
+          <div class="stage-inner">
+            <!-- Panel A: screener -->
+            <div class="panel panel-a spot">
+              <div class="panel-bar"><i></i><i></i><i></i><span>Bộ lọc · Phá vỡ nền giá</span></div>
+              <table class="mini-table">
+                <thead><tr><th>Mã</th><th>Giá</th><th>KL/TB20</th><th>Điểm</th></tr></thead>
+                <tbody>
+                  <tr><td>FPT</td><td class="up mono">131,4</td><td class="mono">2,4×</td><td><b class="score" style="--s:86">86</b></td></tr>
+                  <tr><td>VHM</td><td class="up mono">43,8</td><td class="mono">1,9×</td><td><b class="score" style="--s:78">78</b></td></tr>
+                  <tr><td>TCB</td><td class="up mono">25,3</td><td class="mono">1,7×</td><td><b class="score" style="--s:74">74</b></td></tr>
+                  <tr><td>MWG</td><td class="up mono">59,1</td><td class="mono">1,5×</td><td><b class="score" style="--s:69">69</b></td></tr>
+                  <tr><td>ACB</td><td class="up mono">26,2</td><td class="mono">1,3×</td><td><b class="score" style="--s:61">61</b></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <!-- Panel B: chart -->
+            <div class="panel panel-b spot">
+              <div class="panel-bar"><i></i><i></i><i></i><span>FPT · Ngày</span><em class="up mono">+2,26%</em></div>
+              <svg class="candles" viewBox="0 0 320 160" data-candles></svg>
+            </div>
+            <!-- Panel C: AI -->
+            <div class="panel panel-c spot">
+              <div class="panel-bar"><i></i><i></i><i></i><span>AlphaM · AI</span></div>
+              <p class="q">FPT còn vào được không?</p>
+              <p class="a">Giá vừa vượt nền 125–129 với khối lượng 2,4× trung bình. Vùng mua hợp lý <b class="mono">129–131</b>, cắt lỗ dưới <b class="mono">124,5</b>.</p>
+              <div class="chips"><span>Đã dùng 3 công cụ</span><span>Nguồn: dữ liệu ngày</span></div>
+            </div>
+            <div class="stage-floor"></div>
+          </div>
+        </div>
+        <p class="note reveal">Giao diện minh họa. Số liệu không phản ánh thị trường thực.</p>
+      </section>
+
+      <!-- FEATURES (sticky) -->
+      <section id="tinh-nang" class="features" aria-labelledby="ft-title">
+        <div class="section-head">
+          <p class="kicker reveal">Năm góc nhìn</p>
+          <h2 id="ft-title" class="reveal" style="--d: .1s">Từ toàn cảnh thị trường<br /><span class="dim">tới từng lệnh trong nhật ký.</span></h2>
+        </div>
+        <div class="features-grid">
+          <ol class="feature-list">
+            {features.map((f, i) => (
+              <li class="feature" data-feature={i}>
+                <span class="mono k">{f.k}</span>
+                <h3>{f.t}</h3>
+                <p>{f.d}</p>
+              </li>
+            ))}
+          </ol>
+          <div class="feature-visual" data-visual="0" aria-hidden="true">
+            <div class="fv-frame spot">
+              <!-- 0 heatmap -->
+              <div class="fv fv-0">
+                <div class="heat" data-heat></div>
+                <div class="fv-caption"><span>Ngành</span><span class="mono">Dòng tiền 5 phiên</span></div>
+              </div>
+              <!-- 1 screener -->
+              <div class="fv fv-1">
+                <ul class="filters">
+                  <li><span class="check"></span>Giá trên MA50, MA50 dốc lên</li>
+                  <li><span class="check"></span>Nền giá ≥ 4 tuần, biên độ &lt; 12%</li>
+                  <li><span class="check"></span>Khối lượng phiên phá vỡ ≥ 1,5× TB20</li>
+                  <li><span class="check"></span>Thanh khoản ≥ 10 tỷ/phiên</li>
+                </ul>
+                <div class="result"><span class="mono count" data-count="12">0</span><span>mã đạt chuẩn hôm nay</span></div>
+              </div>
+              <!-- 2 risk gauge -->
+              <div class="fv fv-2">
+                <svg viewBox="0 0 200 120" class="gauge">
+                  <path class="track" d="M20 110 A80 80 0 0 1 180 110" />
+                  <path class="fill" d="M20 110 A80 80 0 0 1 180 110" pathLength="100" />
+                  <line class="needle" x1="100" y1="110" x2="100" y2="44" />
+                  <circle cx="100" cy="110" r="5" fill="#ededed" />
+                </svg>
+                <div class="gauge-read"><span class="mono big">34</span><span>/ 100 · Rủi ro thấp–vừa</span></div>
+                <ul class="factors">
+                  <li><span>Thanh khoản</span><i style="--w: 20%"></i></li>
+                  <li><span>Biến động</span><i style="--w: 45%"></i></li>
+                  <li><span>Cách hỗ trợ</span><i style="--w: 30%"></i></li>
+                  <li><span>Thị trường chung</span><i style="--w: 40%"></i></li>
+                </ul>
+              </div>
+              <!-- 3 plan -->
+              <div class="fv fv-3">
+                <svg viewBox="0 0 320 180" class="plan">
+                  <rect class="zone" x="0" y="96" width="320" height="22" />
+                  <line class="lvl tp2" x1="0" x2="320" y1="22" y2="22" />
+                  <line class="lvl tp1" x1="0" x2="320" y1="52" y2="52" />
+                  <line class="lvl sl" x1="0" x2="320" y1="146" y2="146" />
+                  <polyline class="path" pathLength="100" points="0,150 30,138 55,142 80,120 105,128 130,112 155,118 180,104 205,108 230,86 255,70 280,58 305,40 320,30" />
+                  <text x="6" y="18">Chốt lời 2 · 146,0</text>
+                  <text x="6" y="48">Chốt lời 1 · 138,5</text>
+                  <text x="6" y="92">Vùng mua · 129–131</text>
+                  <text x="6" y="160">Cắt lỗ · 124,5</text>
+                </svg>
+                <div class="fv-caption"><span>R:R</span><span class="mono">1 : 2,4</span></div>
+              </div>
+              <!-- 4 journal -->
+              <div class="fv fv-4">
+                <ul class="journal">
+                  <li><span class="mono">12.11</span><b>DGC</b><span>Theo kế hoạch</span><em class="up mono">+8,4%</em></li>
+                  <li><span class="mono">28.11</span><b>HPG</b><span>Cắt lỗ đúng điểm</span><em class="down mono">−3,1%</em></li>
+                  <li><span class="mono">03.12</span><b>MWG</b><span>Chốt lời 1</span><em class="up mono">+6,2%</em></li>
+                  <li><span class="mono">09.12</span><b>SSI</b><span>Đang nắm giữ</span><em class="mono">—</em></li>
+                </ul>
+                <div class="bars" data-bars></div>
+                <div class="fv-caption"><span>Nhật ký mẫu</span><span class="mono">Tuân thủ kế hoạch 4/4</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PROCESS -->
+      <section id="quy-trinh" class="process" data-process aria-labelledby="pr-title">
+        <div class="section-head">
+          <p class="kicker reveal">Quy trình</p>
+          <h2 id="pr-title" class="reveal" style="--d: .1s">Một vòng khép kín,<br /><span class="dim">lặp lại mỗi phiên.</span></h2>
+        </div>
+        <div class="process-track">
+          <svg class="process-line" viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 20 C 160 -10, 340 50, 500 20 S 840 -10, 1000 20" pathLength="100" />
+          </svg>
+          <ol>
+            {steps.map((s, i) => (
+              <li style={`--i: ${i}`}>
+                <span class="node mono">{String(i + 1).padStart(2, "0")}</span>
+                <h3>{s.t}</h3>
+                <p>{s.d}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <!-- AI DEMO -->
+      <section id="tro-ly" class="assistant" aria-labelledby="ai-title">
+        <div class="assistant-copy">
+          <p class="kicker reveal">Trợ lý AI</p>
+          <h2 id="ai-title" class="reveal" style="--d: .1s">Hỏi bằng tiếng Việt.<br /><span class="dim">Nhận câu trả lời có số liệu.</span></h2>
+          <p class="reveal" style="--d: .2s">Trợ lý đọc dữ liệu thị trường, chạy bộ lọc và tính toán ngay trong cuộc trò chuyện — trả lời bằng văn bản, bảng và biểu đồ, kèm nguồn.</p>
+          <ul class="ticks reveal" style="--d: .3s">
+            <li>Gõ <code>/plan</code>, <code>/risk</code>, <code>/compare</code> để bắt đầu nhanh</li>
+            <li>Đính kèm ảnh chụp biểu đồ hoặc báo cáo PDF</li>
+            <li>Mở bên cạnh mọi màn hình bằng <kbd>⌘</kbd><kbd>J</kbd></li>
+          </ul>
+        </div>
+        <div class="chat-demo spot" data-chat aria-label="Ví dụ hội thoại với trợ lý AI" role="img">
+          <div class="panel-bar"><i></i><i></i><i></i><span>AlphaM · Trợ lý</span></div>
+          <div class="msg user"><span class="who">Bạn</span><p data-type="So sánh dòng tiền nhóm ngân hàng và chứng khoán 5 phiên gần nhất"></p></div>
+          <div class="msg bot">
+            <span class="who">AlphaM · AI</span>
+            <p class="tools"><span class="spin"></span><span data-tools>Đang dùng công cụ…</span></p>
+            <p data-type="Dòng tiền vào ngân hàng tăng đều, trong khi chứng khoán chững lại từ phiên thứ ba. Ngân hàng đang dẫn dắt."></p>
+            <div class="chat-chart">
+              <div class="cc-row"><span>Ngân hàng</span><i style="--w: 82%"></i><em class="mono">+1.240 tỷ</em></div>
+              <div class="cc-row"><span>Chứng khoán</span><i style="--w: 38%"></i><em class="mono">+410 tỷ</em></div>
+              <div class="cc-row neg"><span>Bất động sản</span><i style="--w: 24%"></i><em class="mono">−260 tỷ</em></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CTA -->
+      <section class="cta" aria-labelledby="cta-title">
+        <div class="cta-glow" aria-hidden="true"></div>
+        <h2 id="cta-title" class="reveal">Kỷ luật trước,<br />lợi nhuận sau.</h2>
+        <p class="reveal" style="--d: .1s">Đăng nhập bằng tài khoản Google được cấp quyền để vào AlphaM.</p>
+        <a class="btn btn-primary btn-lg magnetic glow-border reveal" style="--d: .2s" href={LOGIN}><span>Vào AlphaM</span><span class="arrow">→</span></a>
+      </section>
     </main>
-    <style is:global>
-      body { margin: 0; background: #0b0b0b; color: #ededed; font: 14px/1.5 Poppins, system-ui, sans-serif; }
-      header { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 24px; border-bottom: 1px solid #232323; }
-      .cta { color: #0b0b0b; background: #fff; padding: 6px 14px; border-radius: 2px; text-decoration: none; font-size: 13px; font-weight: 500; }
-      main { max-width: 720px; margin: 64px auto; padding: 0 24px; }
-      .hero { width: 100%; border: 1px solid #232323; }
-      .muted { color: #8c8c8c; font-size: 12px; }
-    </style>
+
+    <footer class="footer">
+      <div class="brand"><img src="/logo.png" alt="" width="18" height="18" /><span>AlphaM</span></div>
+      <p>Thông tin tham khảo, không phải khuyến nghị đầu tư. Giao dịch chứng khoán có rủi ro mất vốn.</p>
+      <p class="mono">© {new Date().getFullYear()} AlphaM</p>
+    </footer>
+
+    <script>
+      import "../scripts/rain";
+      import "../scripts/effects";
+    </script>
   </body>
 </html>

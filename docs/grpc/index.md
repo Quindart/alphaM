@@ -27,6 +27,16 @@
   
     - [ChatService](#alpham-v1-ChatService)
   
+- [alpham/v1/integrations.proto](#alpham_v1_integrations-proto)
+    - [GetProviderConfigsRequest](#alpham-v1-GetProviderConfigsRequest)
+    - [GetProviderConfigsResponse](#alpham-v1-GetProviderConfigsResponse)
+    - [ProviderConfigMsg](#alpham-v1-ProviderConfigMsg)
+    - [ProviderSchemaMsg](#alpham-v1-ProviderSchemaMsg)
+    - [RegisterProvidersRequest](#alpham-v1-RegisterProvidersRequest)
+    - [RegisterProvidersResponse](#alpham-v1-RegisterProvidersResponse)
+  
+    - [IntegrationService](#alpham-v1-IntegrationService)
+  
 - [alpham/v1/llmkeys.proto](#alpham_v1_llmkeys-proto)
     - [GetLLMKeysRequest](#alpham-v1-GetLLMKeysRequest)
     - [GetLLMKeysResponse](#alpham-v1-GetLLMKeysResponse)
@@ -38,6 +48,24 @@
   
 - [alpham/v1/marketdata.proto](#alpham_v1_marketdata-proto)
     - [MarketDataService](#alpham-v1-MarketDataService)
+  
+- [alpham/v1/pipeline.proto](#alpham_v1_pipeline-proto)
+    - [GraphError](#alpham-v1-GraphError)
+    - [ListNodeTypesRequest](#alpham-v1-ListNodeTypesRequest)
+    - [ListNodeTypesResponse](#alpham-v1-ListNodeTypesResponse)
+    - [NodeFinishedEvent](#alpham-v1-NodeFinishedEvent)
+    - [NodeStartedEvent](#alpham-v1-NodeStartedEvent)
+    - [PipelineDoneEvent](#alpham-v1-PipelineDoneEvent)
+    - [PipelineEvent](#alpham-v1-PipelineEvent)
+    - [PipelineInvalidEvent](#alpham-v1-PipelineInvalidEvent)
+    - [PipelineOutputEvent](#alpham-v1-PipelineOutputEvent)
+    - [RunPipelineRequest](#alpham-v1-RunPipelineRequest)
+    - [TestProviderRequest](#alpham-v1-TestProviderRequest)
+    - [TestProviderResponse](#alpham-v1-TestProviderResponse)
+    - [ValidatePipelineRequest](#alpham-v1-ValidatePipelineRequest)
+    - [ValidatePipelineResponse](#alpham-v1-ValidatePipelineResponse)
+  
+    - [PipelineService](#alpham-v1-PipelineService)
   
 - [Scalar Value Types](#scalar-value-types)
 
@@ -349,6 +377,119 @@ Implemented by analysis (Python). The Go api is the only caller.
 
 
 
+<a name="alpham_v1_integrations-proto"></a>
+<p align="right"><a href="#top">Top</a></p>
+
+## alpham/v1/integrations.proto
+
+
+
+<a name="alpham-v1-GetProviderConfigsRequest"></a>
+
+### GetProviderConfigsRequest
+
+
+
+
+
+
+
+<a name="alpham-v1-GetProviderConfigsResponse"></a>
+
+### GetProviderConfigsResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| providers | [ProviderConfigMsg](#alpham-v1-ProviderConfigMsg) | repeated |  |
+
+
+
+
+
+
+<a name="alpham-v1-ProviderConfigMsg"></a>
+
+### ProviderConfigMsg
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| enabled | [bool](#bool) |  |  |
+| config_json | [string](#string) |  | decrypted: plain fields &#43; secrets |
+
+
+
+
+
+
+<a name="alpham-v1-ProviderSchemaMsg"></a>
+
+### ProviderSchemaMsg
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| label | [string](#string) |  |  |
+| category | [string](#string) |  |  |
+| capabilities | [string](#string) | repeated |  |
+| fields_json | [string](#string) |  | JSON array of {key, label, type, required, help?, default?, options?} |
+
+
+
+
+
+
+<a name="alpham-v1-RegisterProvidersRequest"></a>
+
+### RegisterProvidersRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| providers | [ProviderSchemaMsg](#alpham-v1-ProviderSchemaMsg) | repeated |  |
+
+
+
+
+
+
+<a name="alpham-v1-RegisterProvidersResponse"></a>
+
+### RegisterProvidersResponse
+
+
+
+
+
+
+ 
+
+ 
+
+ 
+
+
+<a name="alpham-v1-IntegrationService"></a>
+
+### IntegrationService
+Implemented by the Go api for analysis only. Calls must carry x-internal-token.
+
+| Method Name | Request Type | Response Type | Description |
+| ----------- | ------------ | ------------- | ------------|
+| RegisterProviders | [RegisterProvidersRequest](#alpham-v1-RegisterProvidersRequest) | [RegisterProvidersResponse](#alpham-v1-RegisterProvidersResponse) |  |
+| GetProviderConfigs | [GetProviderConfigsRequest](#alpham-v1-GetProviderConfigsRequest) | [GetProviderConfigsResponse](#alpham-v1-GetProviderConfigsResponse) |  |
+
+ 
+
+
+
 <a name="alpham_v1_llmkeys-proto"></a>
 <p align="right"><a href="#top">Top</a></p>
 
@@ -475,6 +616,260 @@ Implemented by the Go api for analysis only. Calls must carry x-internal-token.
 | Method Name | Request Type | Response Type | Description |
 | ----------- | ------------ | ------------- | ------------|
 | Ping | [PingRequest](#alpham-v1-PingRequest) | [PingResponse](#alpham-v1-PingResponse) |  |
+
+ 
+
+
+
+<a name="alpham_v1_pipeline-proto"></a>
+<p align="right"><a href="#top">Top</a></p>
+
+## alpham/v1/pipeline.proto
+
+
+
+<a name="alpham-v1-GraphError"></a>
+
+### GraphError
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| node_id | [string](#string) |  |  |
+| port | [string](#string) |  |  |
+| message | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="alpham-v1-ListNodeTypesRequest"></a>
+
+### ListNodeTypesRequest
+
+
+
+
+
+
+
+<a name="alpham-v1-ListNodeTypesResponse"></a>
+
+### ListNodeTypesResponse
+JSON array of node types: {type, group, label, provider, inputs, outputs, config_schema, provider_state?}.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| catalog_json | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="alpham-v1-NodeFinishedEvent"></a>
+
+### NodeFinishedEvent
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| node_id | [string](#string) |  |  |
+| status | [string](#string) |  | ok | error | skipped |
+| ms | [int32](#int32) |  |  |
+| rows | [int32](#int32) |  |  |
+| preview_json | [string](#string) |  |  |
+| error | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="alpham-v1-NodeStartedEvent"></a>
+
+### NodeStartedEvent
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| node_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="alpham-v1-PipelineDoneEvent"></a>
+
+### PipelineDoneEvent
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| status | [string](#string) |  | ok | partial | error | cancelled |
+| nodes_json | [string](#string) |  | {node_id: {status, ms, rows, error}} |
+
+
+
+
+
+
+<a name="alpham-v1-PipelineEvent"></a>
+
+### PipelineEvent
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| node_started | [NodeStartedEvent](#alpham-v1-NodeStartedEvent) |  |  |
+| node_finished | [NodeFinishedEvent](#alpham-v1-NodeFinishedEvent) |  |  |
+| output | [PipelineOutputEvent](#alpham-v1-PipelineOutputEvent) |  |  |
+| done | [PipelineDoneEvent](#alpham-v1-PipelineDoneEvent) |  |  |
+| invalid | [PipelineInvalidEvent](#alpham-v1-PipelineInvalidEvent) |  |  |
+
+
+
+
+
+
+<a name="alpham-v1-PipelineInvalidEvent"></a>
+
+### PipelineInvalidEvent
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| errors | [GraphError](#alpham-v1-GraphError) | repeated |  |
+
+
+
+
+
+
+<a name="alpham-v1-PipelineOutputEvent"></a>
+
+### PipelineOutputEvent
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| node_id | [string](#string) |  |  |
+| block_json | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="alpham-v1-RunPipelineRequest"></a>
+
+### RunPipelineRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| graph_json | [string](#string) |  |  |
+| params_json | [string](#string) |  | JSON object |
+| trigger | [string](#string) |  | manual | chat |
+| conversation_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="alpham-v1-TestProviderRequest"></a>
+
+### TestProviderRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| provider_id | [string](#string) |  |  |
+| config_json | [string](#string) |  | full config incl. secrets (draft or saved) |
+
+
+
+
+
+
+<a name="alpham-v1-TestProviderResponse"></a>
+
+### TestProviderResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| ok | [bool](#bool) |  |  |
+| latency_ms | [int32](#int32) |  |  |
+| error | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="alpham-v1-ValidatePipelineRequest"></a>
+
+### ValidatePipelineRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| graph_json | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="alpham-v1-ValidatePipelineResponse"></a>
+
+### ValidatePipelineResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| ok | [bool](#bool) |  |  |
+| errors | [GraphError](#alpham-v1-GraphError) | repeated |  |
+
+
+
+
+
+ 
+
+ 
+
+ 
+
+
+<a name="alpham-v1-PipelineService"></a>
+
+### PipelineService
+Implemented by analysis (Python). The Go api is the only caller.
+
+| Method Name | Request Type | Response Type | Description |
+| ----------- | ------------ | ------------- | ------------|
+| ListNodeTypes | [ListNodeTypesRequest](#alpham-v1-ListNodeTypesRequest) | [ListNodeTypesResponse](#alpham-v1-ListNodeTypesResponse) |  |
+| ValidatePipeline | [ValidatePipelineRequest](#alpham-v1-ValidatePipelineRequest) | [ValidatePipelineResponse](#alpham-v1-ValidatePipelineResponse) |  |
+| RunPipeline | [RunPipelineRequest](#alpham-v1-RunPipelineRequest) | [PipelineEvent](#alpham-v1-PipelineEvent) stream |  |
+| TestProvider | [TestProviderRequest](#alpham-v1-TestProviderRequest) | [TestProviderResponse](#alpham-v1-TestProviderResponse) |  |
 
  
 

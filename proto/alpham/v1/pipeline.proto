@@ -1,0 +1,71 @@
+syntax = "proto3";
+package alpham.v1;
+option go_package = "github.com/alpham/api/internal/grpc/gen/alpham/v1;alphamv1";
+
+// Implemented by analysis (Python). The Go api is the only caller.
+service PipelineService {
+  rpc ListNodeTypes(ListNodeTypesRequest) returns (ListNodeTypesResponse);
+  rpc ValidatePipeline(ValidatePipelineRequest) returns (ValidatePipelineResponse);
+  rpc RunPipeline(RunPipelineRequest) returns (stream PipelineEvent);
+  rpc TestProvider(TestProviderRequest) returns (TestProviderResponse);
+}
+
+message ListNodeTypesRequest {}
+// JSON array of node types: {type, group, label, provider, inputs, outputs, config_schema, provider_state?}.
+message ListNodeTypesResponse { string catalog_json = 1; }
+
+message ValidatePipelineRequest { string graph_json = 1; }
+message GraphError {
+  string node_id = 1;
+  string port = 2;
+  string message = 3;
+}
+message ValidatePipelineResponse {
+  bool ok = 1;
+  repeated GraphError errors = 2;
+}
+
+message RunPipelineRequest {
+  string graph_json = 1;
+  string params_json = 2; // JSON object
+  string trigger = 3;     // manual | chat
+  string conversation_id = 4;
+}
+
+message PipelineEvent {
+  oneof event {
+    NodeStartedEvent node_started = 1;
+    NodeFinishedEvent node_finished = 2;
+    PipelineOutputEvent output = 3;
+    PipelineDoneEvent done = 4;
+    PipelineInvalidEvent invalid = 5;
+  }
+}
+message NodeStartedEvent { string node_id = 1; }
+message NodeFinishedEvent {
+  string node_id = 1;
+  string status = 2; // ok | error | skipped
+  int32 ms = 3;
+  int32 rows = 4;
+  string preview_json = 5;
+  string error = 6;
+}
+message PipelineOutputEvent {
+  string node_id = 1;
+  string block_json = 2;
+}
+message PipelineDoneEvent {
+  string status = 1;     // ok | partial | error | cancelled
+  string nodes_json = 2; // {node_id: {status, ms, rows, error}}
+}
+message PipelineInvalidEvent { repeated GraphError errors = 1; }
+
+message TestProviderRequest {
+  string provider_id = 1;
+  string config_json = 2; // full config incl. secrets (draft or saved)
+}
+message TestProviderResponse {
+  bool ok = 1;
+  int32 latency_ms = 2;
+  string error = 3;
+}

@@ -47,10 +47,42 @@ const (
 	ChatMessageRoleUser      ChatMessageRole = "user"
 )
 
+// Defines values for CreatePipelineRequestTemplate.
+const (
+	MarketOverview CreatePipelineRequestTemplate = "market_overview"
+	SymbolAnalysis CreatePipelineRequestTemplate = "symbol_analysis"
+)
+
 // Defines values for FeedbackRequestRating.
 const (
 	Minus1 FeedbackRequestRating = -1
 	N1     FeedbackRequestRating = 1
+)
+
+// Defines values for IntegrationHealth.
+const (
+	IntegrationHealthError    IntegrationHealth = "error"
+	IntegrationHealthOk       IntegrationHealth = "ok"
+	IntegrationHealthUntested IntegrationHealth = "untested"
+)
+
+// Defines values for IntegrationState.
+const (
+	IntegrationStateDisabled IntegrationState = "disabled"
+	IntegrationStateError    IntegrationState = "error"
+	IntegrationStateNeedsKey IntegrationState = "needs_key"
+	IntegrationStateReady    IntegrationState = "ready"
+)
+
+// Defines values for IntegrationFieldType.
+const (
+	Enum            IntegrationFieldType = "enum"
+	Int             IntegrationFieldType = "int"
+	List            IntegrationFieldType = "list"
+	Secret          IntegrationFieldType = "secret"
+	SecretMultiline IntegrationFieldType = "secret_multiline"
+	String          IntegrationFieldType = "string"
+	Url             IntegrationFieldType = "url"
 )
 
 // Defines values for LLMKeyProvider.
@@ -65,6 +97,21 @@ const (
 	LLMKeyStatusOk             LLMKeyStatus = "ok"
 	LLMKeyStatusQuotaExhausted LLMKeyStatus = "quota_exhausted"
 	LLMKeyStatusUntested       LLMKeyStatus = "untested"
+)
+
+// Defines values for PipelineRunStatus.
+const (
+	PipelineRunStatusCancelled PipelineRunStatus = "cancelled"
+	PipelineRunStatusError     PipelineRunStatus = "error"
+	PipelineRunStatusOk        PipelineRunStatus = "ok"
+	PipelineRunStatusPartial   PipelineRunStatus = "partial"
+	PipelineRunStatusRunning   PipelineRunStatus = "running"
+)
+
+// Defines values for PipelineRunTrigger.
+const (
+	Chat   PipelineRunTrigger = "chat"
+	Manual PipelineRunTrigger = "manual"
 )
 
 // Defines values for SendMessageRequestEffort.
@@ -90,8 +137,8 @@ const (
 
 // Defines values for UserStatus.
 const (
-	UserStatusActive   UserStatus = "active"
-	UserStatusDisabled UserStatus = "disabled"
+	Active   UserStatus = "active"
+	Disabled UserStatus = "disabled"
 )
 
 // AdminUpdateUserRequest defines model for AdminUpdateUserRequest.
@@ -170,6 +217,20 @@ type CreateLLMKeysRequest struct {
 	Keys []NewLLMKey `json:"keys"`
 }
 
+// CreatePipelineRequest defines model for CreatePipelineRequest.
+type CreatePipelineRequest struct {
+	Description *string `json:"description,omitempty"`
+
+	// Graph {nodes: [{id, type, config, position}], edges: [{id, from: {node, port}, to: {node, port}}]}
+	Graph    *Graph                         `json:"graph,omitempty"`
+	Slug     *string                        `json:"slug,omitempty"`
+	Template *CreatePipelineRequestTemplate `json:"template,omitempty"`
+	Title    *string                        `json:"title,omitempty"`
+}
+
+// CreatePipelineRequestTemplate defines model for CreatePipelineRequest.Template.
+type CreatePipelineRequestTemplate string
+
 // FeedbackRequest defines model for FeedbackRequest.
 type FeedbackRequest struct {
 	Comment *string               `json:"comment,omitempty"`
@@ -182,6 +243,60 @@ type FeedbackRequestRating int
 // ForkRequest defines model for ForkRequest.
 type ForkRequest struct {
 	BeforeMessageId openapi_types.UUID `json:"before_message_id"`
+}
+
+// Graph {nodes: [{id, type, config, position}], edges: [{id, from: {node, port}, to: {node, port}}]}
+type Graph map[string]interface{}
+
+// GraphError defines model for GraphError.
+type GraphError struct {
+	Message string `json:"message"`
+	NodeId  string `json:"node_id"`
+	Port    string `json:"port"`
+}
+
+// Integration defines model for Integration.
+type Integration struct {
+	Capabilities  []string               `json:"capabilities"`
+	Category      string                 `json:"category"`
+	Config        map[string]interface{} `json:"config"`
+	Enabled       bool                   `json:"enabled"`
+	Fields        []IntegrationField     `json:"fields"`
+	Health        IntegrationHealth      `json:"health"`
+	Id            string                 `json:"id"`
+	Label         string                 `json:"label"`
+	LastCheckedAt *time.Time             `json:"last_checked_at"`
+	LastError     string                 `json:"last_error"`
+	LastLatencyMs *int32                 `json:"last_latency_ms"`
+
+	// Secrets last4 of each stored secret field
+	Secrets map[string]string `json:"secrets"`
+	State   IntegrationState  `json:"state"`
+}
+
+// IntegrationHealth defines model for Integration.Health.
+type IntegrationHealth string
+
+// IntegrationState defines model for Integration.State.
+type IntegrationState string
+
+// IntegrationField defines model for IntegrationField.
+type IntegrationField struct {
+	Default  *interface{}         `json:"default,omitempty"`
+	Help     *string              `json:"help,omitempty"`
+	Key      string               `json:"key"`
+	Label    string               `json:"label"`
+	Options  *[]string            `json:"options,omitempty"`
+	Required bool                 `json:"required"`
+	Type     IntegrationFieldType `json:"type"`
+}
+
+// IntegrationFieldType defines model for IntegrationField.Type.
+type IntegrationFieldType string
+
+// IntegrationList defines model for IntegrationList.
+type IntegrationList struct {
+	Items []Integration `json:"items"`
 }
 
 // LLMKey defines model for LLMKey.
@@ -224,11 +339,72 @@ type NewLLMKey struct {
 	Label *string `json:"label,omitempty"`
 }
 
+// NodeTypeList defines model for NodeTypeList.
+type NodeTypeList struct {
+	Items []map[string]interface{} `json:"items"`
+}
+
+// PatchIntegrationRequest defines model for PatchIntegrationRequest.
+type PatchIntegrationRequest struct {
+	Enabled bool `json:"enabled"`
+}
+
+// PatchPipelineRequest defines model for PatchPipelineRequest.
+type PatchPipelineRequest struct {
+	EnabledForChat bool `json:"enabled_for_chat"`
+}
+
 // PingResult defines model for PingResult.
 type PingResult struct {
 	Message    string    `json:"message"`
 	ServerTime time.Time `json:"server_time"`
 	Service    string    `json:"service"`
+}
+
+// Pipeline defines model for Pipeline.
+type Pipeline struct {
+	CreatedAt      time.Time `json:"created_at"`
+	Description    string    `json:"description"`
+	EnabledForChat bool      `json:"enabled_for_chat"`
+
+	// Graph {nodes: [{id, type, config, position}], edges: [{id, from: {node, port}, to: {node, port}}]}
+	Graph         Graph              `json:"graph"`
+	Id            openapi_types.UUID `json:"id"`
+	LastRunAt     *time.Time         `json:"last_run_at"`
+	LastRunStatus *string            `json:"last_run_status"`
+	Slug          string             `json:"slug"`
+	Title         string             `json:"title"`
+	UpdatedAt     time.Time          `json:"updated_at"`
+	Version       int32              `json:"version"`
+}
+
+// PipelineList defines model for PipelineList.
+type PipelineList struct {
+	Items []Pipeline `json:"items"`
+}
+
+// PipelineRun defines model for PipelineRun.
+type PipelineRun struct {
+	Error           string                 `json:"error"`
+	FinishedAt      *time.Time             `json:"finished_at"`
+	Id              openapi_types.UUID     `json:"id"`
+	NodeResults     map[string]interface{} `json:"node_results"`
+	Params          map[string]interface{} `json:"params"`
+	PipelineVersion int32                  `json:"pipeline_version"`
+	StartedAt       time.Time              `json:"started_at"`
+	Status          PipelineRunStatus      `json:"status"`
+	Trigger         PipelineRunTrigger     `json:"trigger"`
+}
+
+// PipelineRunStatus defines model for PipelineRun.Status.
+type PipelineRunStatus string
+
+// PipelineRunTrigger defines model for PipelineRun.Trigger.
+type PipelineRunTrigger string
+
+// PipelineRunList defines model for PipelineRunList.
+type PipelineRunList struct {
+	Items []PipelineRun `json:"items"`
 }
 
 // Problem defines model for Problem.
@@ -246,6 +422,20 @@ type ReorderLLMKeysRequest struct {
 	Ids []openapi_types.UUID `json:"ids"`
 }
 
+// RunPipelineRequest defines model for RunPipelineRequest.
+type RunPipelineRequest struct {
+	Params *map[string]interface{} `json:"params,omitempty"`
+}
+
+// SaveIntegrationRequest defines model for SaveIntegrationRequest.
+type SaveIntegrationRequest struct {
+	Config  *map[string]interface{} `json:"config,omitempty"`
+	Enabled *bool                   `json:"enabled,omitempty"`
+
+	// Secrets per secret field: string = set, "" = keep, null = delete
+	Secrets *map[string]*string `json:"secrets,omitempty"`
+}
+
 // SendMessageRequest defines model for SendMessageRequest.
 type SendMessageRequest struct {
 	AttachmentIds *[]openapi_types.UUID     `json:"attachment_ids,omitempty"`
@@ -255,6 +445,13 @@ type SendMessageRequest struct {
 
 // SendMessageRequestEffort defines model for SendMessageRequest.Effort.
 type SendMessageRequestEffort string
+
+// TestIntegrationResult defines model for TestIntegrationResult.
+type TestIntegrationResult struct {
+	Error     *string `json:"error,omitempty"`
+	LatencyMs *int32  `json:"latency_ms,omitempty"`
+	Ok        bool    `json:"ok"`
+}
 
 // TestLLMKeyRequest defines model for TestLLMKeyRequest.
 type TestLLMKeyRequest struct {
@@ -282,6 +479,17 @@ type UpdateConversationRequest struct {
 type UpdateLLMKeyRequest struct {
 	Enabled *bool   `json:"enabled,omitempty"`
 	Label   *string `json:"label,omitempty"`
+}
+
+// UpdatePipelineRequest defines model for UpdatePipelineRequest.
+type UpdatePipelineRequest struct {
+	Description *string `json:"description,omitempty"`
+
+	// Graph {nodes: [{id, type, config, position}], edges: [{id, from: {node, port}, to: {node, port}}]}
+	Graph   Graph  `json:"graph"`
+	Slug    string `json:"slug"`
+	Title   string `json:"title"`
+	Version int32  `json:"version"`
 }
 
 // UploadAttachmentRequest defines model for UploadAttachmentRequest.
@@ -319,6 +527,17 @@ type Cursor = string
 // Limit defines model for Limit.
 type Limit = int
 
+// GraphProblemResponse defines model for GraphProblemResponse.
+type GraphProblemResponse struct {
+	Code      string        `json:"code"`
+	Detail    *string       `json:"detail,omitempty"`
+	Errors    *[]GraphError `json:"errors,omitempty"`
+	RequestId string        `json:"request_id"`
+	Status    int           `json:"status"`
+	Title     string        `json:"title"`
+	Type      string        `json:"type"`
+}
+
 // ProblemResponse defines model for ProblemResponse.
 type ProblemResponse = Problem
 
@@ -326,6 +545,11 @@ type ProblemResponse = Problem
 type AdminListAuditLogsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// AdminListPipelineRunsParams defines parameters for AdminListPipelineRuns.
+type AdminListPipelineRunsParams struct {
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // AdminListUsersParams defines parameters for AdminListUsers.
@@ -364,6 +588,15 @@ type ChatDemoStreamParams struct {
 	Prompt *string `form:"prompt,omitempty" json:"prompt,omitempty"`
 }
 
+// AdminPatchIntegrationJSONRequestBody defines body for AdminPatchIntegration for application/json ContentType.
+type AdminPatchIntegrationJSONRequestBody = PatchIntegrationRequest
+
+// AdminSaveIntegrationJSONRequestBody defines body for AdminSaveIntegration for application/json ContentType.
+type AdminSaveIntegrationJSONRequestBody = SaveIntegrationRequest
+
+// AdminTestIntegrationJSONRequestBody defines body for AdminTestIntegration for application/json ContentType.
+type AdminTestIntegrationJSONRequestBody = SaveIntegrationRequest
+
 // AdminCreateLLMKeysJSONRequestBody defines body for AdminCreateLLMKeys for application/json ContentType.
 type AdminCreateLLMKeysJSONRequestBody = CreateLLMKeysRequest
 
@@ -375,6 +608,18 @@ type AdminTestLLMKeyJSONRequestBody = TestLLMKeyRequest
 
 // AdminUpdateLLMKeyJSONRequestBody defines body for AdminUpdateLLMKey for application/json ContentType.
 type AdminUpdateLLMKeyJSONRequestBody = UpdateLLMKeyRequest
+
+// AdminCreatePipelineJSONRequestBody defines body for AdminCreatePipeline for application/json ContentType.
+type AdminCreatePipelineJSONRequestBody = CreatePipelineRequest
+
+// AdminPatchPipelineJSONRequestBody defines body for AdminPatchPipeline for application/json ContentType.
+type AdminPatchPipelineJSONRequestBody = PatchPipelineRequest
+
+// AdminUpdatePipelineJSONRequestBody defines body for AdminUpdatePipeline for application/json ContentType.
+type AdminUpdatePipelineJSONRequestBody = UpdatePipelineRequest
+
+// AdminRunPipelineJSONRequestBody defines body for AdminRunPipeline for application/json ContentType.
+type AdminRunPipelineJSONRequestBody = RunPipelineRequest
 
 // AdminUpdateUserJSONRequestBody defines body for AdminUpdateUser for application/json ContentType.
 type AdminUpdateUserJSONRequestBody = AdminUpdateUserRequest
@@ -403,6 +648,18 @@ type ServerInterface interface {
 	// (GET /admin/audit-logs)
 	AdminListAuditLogs(c *gin.Context, params AdminListAuditLogsParams)
 
+	// (GET /admin/integrations)
+	AdminListIntegrations(c *gin.Context)
+
+	// (PATCH /admin/integrations/{id})
+	AdminPatchIntegration(c *gin.Context, id string)
+
+	// (PUT /admin/integrations/{id})
+	AdminSaveIntegration(c *gin.Context, id string)
+
+	// (POST /admin/integrations/{id}/test)
+	AdminTestIntegration(c *gin.Context, id string)
+
 	// (GET /admin/llm-keys)
 	AdminListLLMKeys(c *gin.Context)
 
@@ -420,6 +677,36 @@ type ServerInterface interface {
 
 	// (PATCH /admin/llm-keys/{id})
 	AdminUpdateLLMKey(c *gin.Context, id openapi_types.UUID)
+
+	// (GET /admin/pipeline-node-types)
+	AdminListPipelineNodeTypes(c *gin.Context)
+
+	// (GET /admin/pipelines)
+	AdminListPipelines(c *gin.Context)
+
+	// (POST /admin/pipelines)
+	AdminCreatePipeline(c *gin.Context)
+
+	// (POST /admin/pipelines/runs/{run_id}/cancel)
+	AdminCancelPipelineRun(c *gin.Context, runId openapi_types.UUID)
+
+	// (DELETE /admin/pipelines/{id})
+	AdminDeletePipeline(c *gin.Context, id openapi_types.UUID)
+
+	// (GET /admin/pipelines/{id})
+	AdminGetPipeline(c *gin.Context, id openapi_types.UUID)
+
+	// (PATCH /admin/pipelines/{id})
+	AdminPatchPipeline(c *gin.Context, id openapi_types.UUID)
+
+	// (PUT /admin/pipelines/{id})
+	AdminUpdatePipeline(c *gin.Context, id openapi_types.UUID)
+
+	// (POST /admin/pipelines/{id}/run)
+	AdminRunPipeline(c *gin.Context, id openapi_types.UUID)
+
+	// (GET /admin/pipelines/{id}/runs)
+	AdminListPipelineRuns(c *gin.Context, id openapi_types.UUID, params AdminListPipelineRunsParams)
 
 	// (GET /admin/users)
 	AdminListUsers(c *gin.Context, params AdminListUsersParams)
@@ -528,6 +815,99 @@ func (siw *ServerInterfaceWrapper) AdminListAuditLogs(c *gin.Context) {
 	}
 
 	siw.Handler.AdminListAuditLogs(c, params)
+}
+
+// AdminListIntegrations operation middleware
+func (siw *ServerInterfaceWrapper) AdminListIntegrations(c *gin.Context) {
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminListIntegrations(c)
+}
+
+// AdminPatchIntegration operation middleware
+func (siw *ServerInterfaceWrapper) AdminPatchIntegration(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminPatchIntegration(c, id)
+}
+
+// AdminSaveIntegration operation middleware
+func (siw *ServerInterfaceWrapper) AdminSaveIntegration(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminSaveIntegration(c, id)
+}
+
+// AdminTestIntegration operation middleware
+func (siw *ServerInterfaceWrapper) AdminTestIntegration(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminTestIntegration(c, id)
 }
 
 // AdminListLLMKeys operation middleware
@@ -640,6 +1020,244 @@ func (siw *ServerInterfaceWrapper) AdminUpdateLLMKey(c *gin.Context) {
 	}
 
 	siw.Handler.AdminUpdateLLMKey(c, id)
+}
+
+// AdminListPipelineNodeTypes operation middleware
+func (siw *ServerInterfaceWrapper) AdminListPipelineNodeTypes(c *gin.Context) {
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminListPipelineNodeTypes(c)
+}
+
+// AdminListPipelines operation middleware
+func (siw *ServerInterfaceWrapper) AdminListPipelines(c *gin.Context) {
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminListPipelines(c)
+}
+
+// AdminCreatePipeline operation middleware
+func (siw *ServerInterfaceWrapper) AdminCreatePipeline(c *gin.Context) {
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminCreatePipeline(c)
+}
+
+// AdminCancelPipelineRun operation middleware
+func (siw *ServerInterfaceWrapper) AdminCancelPipelineRun(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "run_id" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "run_id", c.Param("run_id"), &runId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter run_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminCancelPipelineRun(c, runId)
+}
+
+// AdminDeletePipeline operation middleware
+func (siw *ServerInterfaceWrapper) AdminDeletePipeline(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminDeletePipeline(c, id)
+}
+
+// AdminGetPipeline operation middleware
+func (siw *ServerInterfaceWrapper) AdminGetPipeline(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminGetPipeline(c, id)
+}
+
+// AdminPatchPipeline operation middleware
+func (siw *ServerInterfaceWrapper) AdminPatchPipeline(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminPatchPipeline(c, id)
+}
+
+// AdminUpdatePipeline operation middleware
+func (siw *ServerInterfaceWrapper) AdminUpdatePipeline(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminUpdatePipeline(c, id)
+}
+
+// AdminRunPipeline operation middleware
+func (siw *ServerInterfaceWrapper) AdminRunPipeline(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminRunPipeline(c, id)
+}
+
+// AdminListPipelineRuns operation middleware
+func (siw *ServerInterfaceWrapper) AdminListPipelineRuns(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminListPipelineRunsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "limit", c.Request.URL.Query(), &params.Limit)
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminListPipelineRuns(c, id, params)
 }
 
 // AdminListUsers operation middleware
@@ -1229,12 +1847,26 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	}
 
 	router.GET(options.BaseURL+"/admin/audit-logs", wrapper.AdminListAuditLogs)
+	router.GET(options.BaseURL+"/admin/integrations", wrapper.AdminListIntegrations)
+	router.PATCH(options.BaseURL+"/admin/integrations/:id", wrapper.AdminPatchIntegration)
+	router.PUT(options.BaseURL+"/admin/integrations/:id", wrapper.AdminSaveIntegration)
+	router.POST(options.BaseURL+"/admin/integrations/:id/test", wrapper.AdminTestIntegration)
 	router.GET(options.BaseURL+"/admin/llm-keys", wrapper.AdminListLLMKeys)
 	router.POST(options.BaseURL+"/admin/llm-keys", wrapper.AdminCreateLLMKeys)
 	router.PUT(options.BaseURL+"/admin/llm-keys/order", wrapper.AdminReorderLLMKeys)
 	router.POST(options.BaseURL+"/admin/llm-keys/test", wrapper.AdminTestLLMKey)
 	router.DELETE(options.BaseURL+"/admin/llm-keys/:id", wrapper.AdminDeleteLLMKey)
 	router.PATCH(options.BaseURL+"/admin/llm-keys/:id", wrapper.AdminUpdateLLMKey)
+	router.GET(options.BaseURL+"/admin/pipeline-node-types", wrapper.AdminListPipelineNodeTypes)
+	router.GET(options.BaseURL+"/admin/pipelines", wrapper.AdminListPipelines)
+	router.POST(options.BaseURL+"/admin/pipelines", wrapper.AdminCreatePipeline)
+	router.POST(options.BaseURL+"/admin/pipelines/runs/:run_id/cancel", wrapper.AdminCancelPipelineRun)
+	router.DELETE(options.BaseURL+"/admin/pipelines/:id", wrapper.AdminDeletePipeline)
+	router.GET(options.BaseURL+"/admin/pipelines/:id", wrapper.AdminGetPipeline)
+	router.PATCH(options.BaseURL+"/admin/pipelines/:id", wrapper.AdminPatchPipeline)
+	router.PUT(options.BaseURL+"/admin/pipelines/:id", wrapper.AdminUpdatePipeline)
+	router.POST(options.BaseURL+"/admin/pipelines/:id/run", wrapper.AdminRunPipeline)
+	router.GET(options.BaseURL+"/admin/pipelines/:id/runs", wrapper.AdminListPipelineRuns)
 	router.GET(options.BaseURL+"/admin/users", wrapper.AdminListUsers)
 	router.PATCH(options.BaseURL+"/admin/users/:id", wrapper.AdminUpdateUser)
 	router.GET(options.BaseURL+"/auth/google/callback", wrapper.AuthGoogleCallback)
@@ -1256,6 +1888,16 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/chat/messages/:id/feedback", wrapper.ChatMessageFeedback)
 	router.GET(options.BaseURL+"/me", wrapper.GetMe)
 	router.GET(options.BaseURL+"/system/ping-analysis", wrapper.SystemPingAnalysis)
+}
+
+type GraphProblemResponseApplicationProblemPlusJSONResponse struct {
+	Code      string        `json:"code"`
+	Detail    *string       `json:"detail,omitempty"`
+	Errors    *[]GraphError `json:"errors,omitempty"`
+	RequestId string        `json:"request_id"`
+	Status    int           `json:"status"`
+	Title     string        `json:"title"`
+	Type      string        `json:"type"`
 }
 
 type ProblemResponseApplicationProblemPlusJSONResponse Problem
@@ -1293,6 +1935,228 @@ type AdminListAuditLogs403ApplicationProblemPlusJSONResponse Problem
 func (response AdminListAuditLogs403ApplicationProblemPlusJSONResponse) VisitAdminListAuditLogsResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListIntegrationsRequestObject struct {
+}
+
+type AdminListIntegrationsResponseObject interface {
+	VisitAdminListIntegrationsResponse(w http.ResponseWriter) error
+}
+
+type AdminListIntegrations200JSONResponse IntegrationList
+
+func (response AdminListIntegrations200JSONResponse) VisitAdminListIntegrationsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListIntegrations401ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminListIntegrations401ApplicationProblemPlusJSONResponse) VisitAdminListIntegrationsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListIntegrations403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminListIntegrations403ApplicationProblemPlusJSONResponse) VisitAdminListIntegrationsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminPatchIntegrationRequestObject struct {
+	Id   string `json:"id"`
+	Body *AdminPatchIntegrationJSONRequestBody
+}
+
+type AdminPatchIntegrationResponseObject interface {
+	VisitAdminPatchIntegrationResponse(w http.ResponseWriter) error
+}
+
+type AdminPatchIntegration200JSONResponse Integration
+
+func (response AdminPatchIntegration200JSONResponse) VisitAdminPatchIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminPatchIntegration401ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminPatchIntegration401ApplicationProblemPlusJSONResponse) VisitAdminPatchIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminPatchIntegration403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminPatchIntegration403ApplicationProblemPlusJSONResponse) VisitAdminPatchIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminPatchIntegration404ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminPatchIntegration404ApplicationProblemPlusJSONResponse) VisitAdminPatchIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminSaveIntegrationRequestObject struct {
+	Id   string `json:"id"`
+	Body *AdminSaveIntegrationJSONRequestBody
+}
+
+type AdminSaveIntegrationResponseObject interface {
+	VisitAdminSaveIntegrationResponse(w http.ResponseWriter) error
+}
+
+type AdminSaveIntegration200JSONResponse Integration
+
+func (response AdminSaveIntegration200JSONResponse) VisitAdminSaveIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminSaveIntegration400ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminSaveIntegration400ApplicationProblemPlusJSONResponse) VisitAdminSaveIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminSaveIntegration401ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminSaveIntegration401ApplicationProblemPlusJSONResponse) VisitAdminSaveIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminSaveIntegration403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminSaveIntegration403ApplicationProblemPlusJSONResponse) VisitAdminSaveIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminSaveIntegration404ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminSaveIntegration404ApplicationProblemPlusJSONResponse) VisitAdminSaveIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminSaveIntegration503ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminSaveIntegration503ApplicationProblemPlusJSONResponse) VisitAdminSaveIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestIntegrationRequestObject struct {
+	Id   string `json:"id"`
+	Body *AdminTestIntegrationJSONRequestBody
+}
+
+type AdminTestIntegrationResponseObject interface {
+	VisitAdminTestIntegrationResponse(w http.ResponseWriter) error
+}
+
+type AdminTestIntegration200JSONResponse TestIntegrationResult
+
+func (response AdminTestIntegration200JSONResponse) VisitAdminTestIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestIntegration400ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminTestIntegration400ApplicationProblemPlusJSONResponse) VisitAdminTestIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestIntegration401ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminTestIntegration401ApplicationProblemPlusJSONResponse) VisitAdminTestIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestIntegration403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminTestIntegration403ApplicationProblemPlusJSONResponse) VisitAdminTestIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestIntegration404ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminTestIntegration404ApplicationProblemPlusJSONResponse) VisitAdminTestIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestIntegration502ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminTestIntegration502ApplicationProblemPlusJSONResponse) VisitAdminTestIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestIntegration503ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminTestIntegration503ApplicationProblemPlusJSONResponse) VisitAdminTestIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
 
 	return json.NewEncoder(w).Encode(response)
 }
@@ -1639,6 +2503,543 @@ type AdminUpdateLLMKey503ApplicationProblemPlusJSONResponse Problem
 func (response AdminUpdateLLMKey503ApplicationProblemPlusJSONResponse) VisitAdminUpdateLLMKeyResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(503)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListPipelineNodeTypesRequestObject struct {
+}
+
+type AdminListPipelineNodeTypesResponseObject interface {
+	VisitAdminListPipelineNodeTypesResponse(w http.ResponseWriter) error
+}
+
+type AdminListPipelineNodeTypes200JSONResponse NodeTypeList
+
+func (response AdminListPipelineNodeTypes200JSONResponse) VisitAdminListPipelineNodeTypesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListPipelineNodeTypes401ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminListPipelineNodeTypes401ApplicationProblemPlusJSONResponse) VisitAdminListPipelineNodeTypesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListPipelineNodeTypes403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminListPipelineNodeTypes403ApplicationProblemPlusJSONResponse) VisitAdminListPipelineNodeTypesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListPipelineNodeTypes502ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminListPipelineNodeTypes502ApplicationProblemPlusJSONResponse) VisitAdminListPipelineNodeTypesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListPipelinesRequestObject struct {
+}
+
+type AdminListPipelinesResponseObject interface {
+	VisitAdminListPipelinesResponse(w http.ResponseWriter) error
+}
+
+type AdminListPipelines200JSONResponse PipelineList
+
+func (response AdminListPipelines200JSONResponse) VisitAdminListPipelinesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListPipelines401ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminListPipelines401ApplicationProblemPlusJSONResponse) VisitAdminListPipelinesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListPipelines403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminListPipelines403ApplicationProblemPlusJSONResponse) VisitAdminListPipelinesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreatePipelineRequestObject struct {
+	Body *AdminCreatePipelineJSONRequestBody
+}
+
+type AdminCreatePipelineResponseObject interface {
+	VisitAdminCreatePipelineResponse(w http.ResponseWriter) error
+}
+
+type AdminCreatePipeline201JSONResponse Pipeline
+
+func (response AdminCreatePipeline201JSONResponse) VisitAdminCreatePipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreatePipeline400ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminCreatePipeline400ApplicationProblemPlusJSONResponse) VisitAdminCreatePipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreatePipeline401ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminCreatePipeline401ApplicationProblemPlusJSONResponse) VisitAdminCreatePipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreatePipeline403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminCreatePipeline403ApplicationProblemPlusJSONResponse) VisitAdminCreatePipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreatePipeline409ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminCreatePipeline409ApplicationProblemPlusJSONResponse) VisitAdminCreatePipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreatePipeline422ApplicationProblemPlusJSONResponse struct {
+	GraphProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminCreatePipeline422ApplicationProblemPlusJSONResponse) VisitAdminCreatePipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreatePipeline502ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminCreatePipeline502ApplicationProblemPlusJSONResponse) VisitAdminCreatePipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCancelPipelineRunRequestObject struct {
+	RunId openapi_types.UUID `json:"run_id"`
+}
+
+type AdminCancelPipelineRunResponseObject interface {
+	VisitAdminCancelPipelineRunResponse(w http.ResponseWriter) error
+}
+
+type AdminCancelPipelineRun204Response struct {
+}
+
+func (response AdminCancelPipelineRun204Response) VisitAdminCancelPipelineRunResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AdminCancelPipelineRun401ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminCancelPipelineRun401ApplicationProblemPlusJSONResponse) VisitAdminCancelPipelineRunResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCancelPipelineRun403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminCancelPipelineRun403ApplicationProblemPlusJSONResponse) VisitAdminCancelPipelineRunResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCancelPipelineRun404ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminCancelPipelineRun404ApplicationProblemPlusJSONResponse) VisitAdminCancelPipelineRunResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminDeletePipelineRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type AdminDeletePipelineResponseObject interface {
+	VisitAdminDeletePipelineResponse(w http.ResponseWriter) error
+}
+
+type AdminDeletePipeline204Response struct {
+}
+
+func (response AdminDeletePipeline204Response) VisitAdminDeletePipelineResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AdminDeletePipeline401ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminDeletePipeline401ApplicationProblemPlusJSONResponse) VisitAdminDeletePipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminDeletePipeline403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminDeletePipeline403ApplicationProblemPlusJSONResponse) VisitAdminDeletePipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminDeletePipeline404ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminDeletePipeline404ApplicationProblemPlusJSONResponse) VisitAdminDeletePipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminGetPipelineRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type AdminGetPipelineResponseObject interface {
+	VisitAdminGetPipelineResponse(w http.ResponseWriter) error
+}
+
+type AdminGetPipeline200JSONResponse Pipeline
+
+func (response AdminGetPipeline200JSONResponse) VisitAdminGetPipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminGetPipeline401ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminGetPipeline401ApplicationProblemPlusJSONResponse) VisitAdminGetPipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminGetPipeline403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminGetPipeline403ApplicationProblemPlusJSONResponse) VisitAdminGetPipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminGetPipeline404ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminGetPipeline404ApplicationProblemPlusJSONResponse) VisitAdminGetPipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminPatchPipelineRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *AdminPatchPipelineJSONRequestBody
+}
+
+type AdminPatchPipelineResponseObject interface {
+	VisitAdminPatchPipelineResponse(w http.ResponseWriter) error
+}
+
+type AdminPatchPipeline200JSONResponse Pipeline
+
+func (response AdminPatchPipeline200JSONResponse) VisitAdminPatchPipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminPatchPipeline401ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminPatchPipeline401ApplicationProblemPlusJSONResponse) VisitAdminPatchPipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminPatchPipeline403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminPatchPipeline403ApplicationProblemPlusJSONResponse) VisitAdminPatchPipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminPatchPipeline404ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminPatchPipeline404ApplicationProblemPlusJSONResponse) VisitAdminPatchPipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminUpdatePipelineRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *AdminUpdatePipelineJSONRequestBody
+}
+
+type AdminUpdatePipelineResponseObject interface {
+	VisitAdminUpdatePipelineResponse(w http.ResponseWriter) error
+}
+
+type AdminUpdatePipeline200JSONResponse Pipeline
+
+func (response AdminUpdatePipeline200JSONResponse) VisitAdminUpdatePipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminUpdatePipeline400ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminUpdatePipeline400ApplicationProblemPlusJSONResponse) VisitAdminUpdatePipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminUpdatePipeline401ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminUpdatePipeline401ApplicationProblemPlusJSONResponse) VisitAdminUpdatePipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminUpdatePipeline403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminUpdatePipeline403ApplicationProblemPlusJSONResponse) VisitAdminUpdatePipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminUpdatePipeline404ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminUpdatePipeline404ApplicationProblemPlusJSONResponse) VisitAdminUpdatePipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminUpdatePipeline409ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminUpdatePipeline409ApplicationProblemPlusJSONResponse) VisitAdminUpdatePipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminUpdatePipeline422ApplicationProblemPlusJSONResponse struct {
+	GraphProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminUpdatePipeline422ApplicationProblemPlusJSONResponse) VisitAdminUpdatePipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminUpdatePipeline502ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminUpdatePipeline502ApplicationProblemPlusJSONResponse) VisitAdminUpdatePipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminRunPipelineRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *AdminRunPipelineJSONRequestBody
+}
+
+type AdminRunPipelineResponseObject interface {
+	VisitAdminRunPipelineResponse(w http.ResponseWriter) error
+}
+
+type AdminRunPipeline200TexteventStreamResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response AdminRunPipeline200TexteventStreamResponse) VisitAdminRunPipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "text/event-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type AdminRunPipeline401ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminRunPipeline401ApplicationProblemPlusJSONResponse) VisitAdminRunPipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminRunPipeline403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminRunPipeline403ApplicationProblemPlusJSONResponse) VisitAdminRunPipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminRunPipeline404ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminRunPipeline404ApplicationProblemPlusJSONResponse) VisitAdminRunPipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminRunPipeline502ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminRunPipeline502ApplicationProblemPlusJSONResponse) VisitAdminRunPipelineResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListPipelineRunsRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params AdminListPipelineRunsParams
+}
+
+type AdminListPipelineRunsResponseObject interface {
+	VisitAdminListPipelineRunsResponse(w http.ResponseWriter) error
+}
+
+type AdminListPipelineRuns200JSONResponse PipelineRunList
+
+func (response AdminListPipelineRuns200JSONResponse) VisitAdminListPipelineRunsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListPipelineRuns401ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminListPipelineRuns401ApplicationProblemPlusJSONResponse) VisitAdminListPipelineRunsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListPipelineRuns403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminListPipelineRuns403ApplicationProblemPlusJSONResponse) VisitAdminListPipelineRunsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListPipelineRuns404ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminListPipelineRuns404ApplicationProblemPlusJSONResponse) VisitAdminListPipelineRunsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
 
 	return json.NewEncoder(w).Encode(response)
 }
@@ -2519,6 +3920,18 @@ type StrictServerInterface interface {
 	// (GET /admin/audit-logs)
 	AdminListAuditLogs(ctx context.Context, request AdminListAuditLogsRequestObject) (AdminListAuditLogsResponseObject, error)
 
+	// (GET /admin/integrations)
+	AdminListIntegrations(ctx context.Context, request AdminListIntegrationsRequestObject) (AdminListIntegrationsResponseObject, error)
+
+	// (PATCH /admin/integrations/{id})
+	AdminPatchIntegration(ctx context.Context, request AdminPatchIntegrationRequestObject) (AdminPatchIntegrationResponseObject, error)
+
+	// (PUT /admin/integrations/{id})
+	AdminSaveIntegration(ctx context.Context, request AdminSaveIntegrationRequestObject) (AdminSaveIntegrationResponseObject, error)
+
+	// (POST /admin/integrations/{id}/test)
+	AdminTestIntegration(ctx context.Context, request AdminTestIntegrationRequestObject) (AdminTestIntegrationResponseObject, error)
+
 	// (GET /admin/llm-keys)
 	AdminListLLMKeys(ctx context.Context, request AdminListLLMKeysRequestObject) (AdminListLLMKeysResponseObject, error)
 
@@ -2536,6 +3949,36 @@ type StrictServerInterface interface {
 
 	// (PATCH /admin/llm-keys/{id})
 	AdminUpdateLLMKey(ctx context.Context, request AdminUpdateLLMKeyRequestObject) (AdminUpdateLLMKeyResponseObject, error)
+
+	// (GET /admin/pipeline-node-types)
+	AdminListPipelineNodeTypes(ctx context.Context, request AdminListPipelineNodeTypesRequestObject) (AdminListPipelineNodeTypesResponseObject, error)
+
+	// (GET /admin/pipelines)
+	AdminListPipelines(ctx context.Context, request AdminListPipelinesRequestObject) (AdminListPipelinesResponseObject, error)
+
+	// (POST /admin/pipelines)
+	AdminCreatePipeline(ctx context.Context, request AdminCreatePipelineRequestObject) (AdminCreatePipelineResponseObject, error)
+
+	// (POST /admin/pipelines/runs/{run_id}/cancel)
+	AdminCancelPipelineRun(ctx context.Context, request AdminCancelPipelineRunRequestObject) (AdminCancelPipelineRunResponseObject, error)
+
+	// (DELETE /admin/pipelines/{id})
+	AdminDeletePipeline(ctx context.Context, request AdminDeletePipelineRequestObject) (AdminDeletePipelineResponseObject, error)
+
+	// (GET /admin/pipelines/{id})
+	AdminGetPipeline(ctx context.Context, request AdminGetPipelineRequestObject) (AdminGetPipelineResponseObject, error)
+
+	// (PATCH /admin/pipelines/{id})
+	AdminPatchPipeline(ctx context.Context, request AdminPatchPipelineRequestObject) (AdminPatchPipelineResponseObject, error)
+
+	// (PUT /admin/pipelines/{id})
+	AdminUpdatePipeline(ctx context.Context, request AdminUpdatePipelineRequestObject) (AdminUpdatePipelineResponseObject, error)
+
+	// (POST /admin/pipelines/{id}/run)
+	AdminRunPipeline(ctx context.Context, request AdminRunPipelineRequestObject) (AdminRunPipelineResponseObject, error)
+
+	// (GET /admin/pipelines/{id}/runs)
+	AdminListPipelineRuns(ctx context.Context, request AdminListPipelineRunsRequestObject) (AdminListPipelineRunsResponseObject, error)
 
 	// (GET /admin/users)
 	AdminListUsers(ctx context.Context, request AdminListUsersRequestObject) (AdminListUsersResponseObject, error)
@@ -2633,6 +4076,136 @@ func (sh *strictHandler) AdminListAuditLogs(ctx *gin.Context, params AdminListAu
 		ctx.Status(http.StatusInternalServerError)
 	} else if validResponse, ok := response.(AdminListAuditLogsResponseObject); ok {
 		if err := validResponse.VisitAdminListAuditLogsResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminListIntegrations operation middleware
+func (sh *strictHandler) AdminListIntegrations(ctx *gin.Context) {
+	var request AdminListIntegrationsRequestObject
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminListIntegrations(ctx, request.(AdminListIntegrationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminListIntegrations")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminListIntegrationsResponseObject); ok {
+		if err := validResponse.VisitAdminListIntegrationsResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminPatchIntegration operation middleware
+func (sh *strictHandler) AdminPatchIntegration(ctx *gin.Context, id string) {
+	var request AdminPatchIntegrationRequestObject
+
+	request.Id = id
+
+	var body AdminPatchIntegrationJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminPatchIntegration(ctx, request.(AdminPatchIntegrationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminPatchIntegration")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminPatchIntegrationResponseObject); ok {
+		if err := validResponse.VisitAdminPatchIntegrationResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminSaveIntegration operation middleware
+func (sh *strictHandler) AdminSaveIntegration(ctx *gin.Context, id string) {
+	var request AdminSaveIntegrationRequestObject
+
+	request.Id = id
+
+	var body AdminSaveIntegrationJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminSaveIntegration(ctx, request.(AdminSaveIntegrationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminSaveIntegration")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminSaveIntegrationResponseObject); ok {
+		if err := validResponse.VisitAdminSaveIntegrationResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminTestIntegration operation middleware
+func (sh *strictHandler) AdminTestIntegration(ctx *gin.Context, id string) {
+	var request AdminTestIntegrationRequestObject
+
+	request.Id = id
+
+	var body AdminTestIntegrationJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminTestIntegration(ctx, request.(AdminTestIntegrationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminTestIntegration")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminTestIntegrationResponseObject); ok {
+		if err := validResponse.VisitAdminTestIntegrationResponse(ctx.Writer); err != nil {
 			ctx.Error(err)
 		}
 	} else if response != nil {
@@ -2819,6 +4392,303 @@ func (sh *strictHandler) AdminUpdateLLMKey(ctx *gin.Context, id openapi_types.UU
 		ctx.Status(http.StatusInternalServerError)
 	} else if validResponse, ok := response.(AdminUpdateLLMKeyResponseObject); ok {
 		if err := validResponse.VisitAdminUpdateLLMKeyResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminListPipelineNodeTypes operation middleware
+func (sh *strictHandler) AdminListPipelineNodeTypes(ctx *gin.Context) {
+	var request AdminListPipelineNodeTypesRequestObject
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminListPipelineNodeTypes(ctx, request.(AdminListPipelineNodeTypesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminListPipelineNodeTypes")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminListPipelineNodeTypesResponseObject); ok {
+		if err := validResponse.VisitAdminListPipelineNodeTypesResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminListPipelines operation middleware
+func (sh *strictHandler) AdminListPipelines(ctx *gin.Context) {
+	var request AdminListPipelinesRequestObject
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminListPipelines(ctx, request.(AdminListPipelinesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminListPipelines")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminListPipelinesResponseObject); ok {
+		if err := validResponse.VisitAdminListPipelinesResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminCreatePipeline operation middleware
+func (sh *strictHandler) AdminCreatePipeline(ctx *gin.Context) {
+	var request AdminCreatePipelineRequestObject
+
+	var body AdminCreatePipelineJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminCreatePipeline(ctx, request.(AdminCreatePipelineRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminCreatePipeline")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminCreatePipelineResponseObject); ok {
+		if err := validResponse.VisitAdminCreatePipelineResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminCancelPipelineRun operation middleware
+func (sh *strictHandler) AdminCancelPipelineRun(ctx *gin.Context, runId openapi_types.UUID) {
+	var request AdminCancelPipelineRunRequestObject
+
+	request.RunId = runId
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminCancelPipelineRun(ctx, request.(AdminCancelPipelineRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminCancelPipelineRun")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminCancelPipelineRunResponseObject); ok {
+		if err := validResponse.VisitAdminCancelPipelineRunResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminDeletePipeline operation middleware
+func (sh *strictHandler) AdminDeletePipeline(ctx *gin.Context, id openapi_types.UUID) {
+	var request AdminDeletePipelineRequestObject
+
+	request.Id = id
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminDeletePipeline(ctx, request.(AdminDeletePipelineRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminDeletePipeline")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminDeletePipelineResponseObject); ok {
+		if err := validResponse.VisitAdminDeletePipelineResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminGetPipeline operation middleware
+func (sh *strictHandler) AdminGetPipeline(ctx *gin.Context, id openapi_types.UUID) {
+	var request AdminGetPipelineRequestObject
+
+	request.Id = id
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminGetPipeline(ctx, request.(AdminGetPipelineRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminGetPipeline")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminGetPipelineResponseObject); ok {
+		if err := validResponse.VisitAdminGetPipelineResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminPatchPipeline operation middleware
+func (sh *strictHandler) AdminPatchPipeline(ctx *gin.Context, id openapi_types.UUID) {
+	var request AdminPatchPipelineRequestObject
+
+	request.Id = id
+
+	var body AdminPatchPipelineJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminPatchPipeline(ctx, request.(AdminPatchPipelineRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminPatchPipeline")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminPatchPipelineResponseObject); ok {
+		if err := validResponse.VisitAdminPatchPipelineResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminUpdatePipeline operation middleware
+func (sh *strictHandler) AdminUpdatePipeline(ctx *gin.Context, id openapi_types.UUID) {
+	var request AdminUpdatePipelineRequestObject
+
+	request.Id = id
+
+	var body AdminUpdatePipelineJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminUpdatePipeline(ctx, request.(AdminUpdatePipelineRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminUpdatePipeline")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminUpdatePipelineResponseObject); ok {
+		if err := validResponse.VisitAdminUpdatePipelineResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminRunPipeline operation middleware
+func (sh *strictHandler) AdminRunPipeline(ctx *gin.Context, id openapi_types.UUID) {
+	var request AdminRunPipelineRequestObject
+
+	request.Id = id
+
+	var body AdminRunPipelineJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminRunPipeline(ctx, request.(AdminRunPipelineRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminRunPipeline")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminRunPipelineResponseObject); ok {
+		if err := validResponse.VisitAdminRunPipelineResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminListPipelineRuns operation middleware
+func (sh *strictHandler) AdminListPipelineRuns(ctx *gin.Context, id openapi_types.UUID, params AdminListPipelineRunsParams) {
+	var request AdminListPipelineRunsRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminListPipelineRuns(ctx, request.(AdminListPipelineRunsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminListPipelineRuns")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminListPipelineRunsResponseObject); ok {
+		if err := validResponse.VisitAdminListPipelineRunsResponse(ctx.Writer); err != nil {
 			ctx.Error(err)
 		}
 	} else if response != nil {
@@ -3440,50 +5310,69 @@ func (sh *strictHandler) SystemPingAnalysis(ctx *gin.Context) {
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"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",
-	"RjTlo4cJWV4v/xcAAP//+0XIayZNAAA=",
+	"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",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file

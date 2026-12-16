@@ -1,0 +1,54 @@
+list:
+  get:
+    operationId: adminListIntegrations
+    tags: [admin]
+    responses:
+      '200': { description: Providers, content: { application/json: { schema: { $ref: ../schemas/integration.yml#/IntegrationList } } } }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+item:
+  put:
+    operationId: adminSaveIntegration
+    tags: [admin]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: ../schemas/integration.yml#/SaveIntegrationRequest } } }
+    responses:
+      '200': { description: Saved, content: { application/json: { schema: { $ref: ../schemas/integration.yml#/Integration } } } }
+      '400': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '503': { $ref: ../schemas/common.yml#/ProblemResponse }
+  patch:
+    operationId: adminPatchIntegration
+    tags: [admin]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: ../schemas/integration.yml#/PatchIntegrationRequest } } }
+    responses:
+      '200': { description: Updated, content: { application/json: { schema: { $ref: ../schemas/integration.yml#/Integration } } } }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }
+test:
+  post:
+    operationId: adminTestIntegration
+    tags: [admin]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: ../schemas/integration.yml#/SaveIntegrationRequest } } }
+    responses:
+      '200': { description: Result, content: { application/json: { schema: { $ref: ../schemas/integration.yml#/TestIntegrationResult } } } }
+      '400': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '502': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '503': { $ref: ../schemas/common.yml#/ProblemResponse }

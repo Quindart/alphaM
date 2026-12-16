@@ -94,3 +94,34 @@ func (r noContentResp) write(w http.ResponseWriter) error {
 }
 func (r noContentResp) VisitAuthLogoutResponse(w http.ResponseWriter) error    { return r.write(w) }
 func (r noContentResp) VisitAuthLogoutAllResponse(w http.ResponseWriter) error { return r.write(w) }
+
+func (r problemResp) VisitAdminListIntegrationsResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
+func (r problemResp) VisitAdminSaveIntegrationResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
+func (r problemResp) VisitAdminPatchIntegrationResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
+func (r problemResp) VisitAdminTestIntegrationResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
+
+func (r problemResp) VisitAdminListPipelinesResponse(w http.ResponseWriter) error  { return r.write(w) }
+func (r problemResp) VisitAdminCreatePipelineResponse(w http.ResponseWriter) error { return r.write(w) }
+func (r problemResp) VisitAdminGetPipelineResponse(w http.ResponseWriter) error    { return r.write(w) }
+func (r problemResp) VisitAdminUpdatePipelineResponse(w http.ResponseWriter) error { return r.write(w) }
+func (r problemResp) VisitAdminPatchPipelineResponse(w http.ResponseWriter) error  { return r.write(w) }
+func (r problemResp) VisitAdminDeletePipelineResponse(w http.ResponseWriter) error { return r.write(w) }
+func (r problemResp) VisitAdminListPipelineNodeTypesResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
+
+func (r problemResp) VisitAdminRunPipelineResponse(w http.ResponseWriter) error { return r.write(w) }
+func (r problemResp) VisitAdminCancelPipelineRunResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
+func (r problemResp) VisitAdminListPipelineRunsResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}

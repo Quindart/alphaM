@@ -38,6 +38,8 @@ export function AppLayout() {
         {isAdmin && <Link to="/admin/users" className={nav}>Người dùng</Link>}
         {isAdmin && <Link to="/admin/audit" className={nav}>Nhật ký</Link>}
         {isAdmin && <Link to="/admin/integrations/anthropic" className={nav}>Khóa AI</Link>}
+        {isAdmin && <Link to="/admin/pipelines" className={nav}>Pipeline</Link>}
+        {isAdmin && <Link to="/admin/integrations" className={nav}>Nguồn dữ liệu</Link>}
         <div className="ml-auto flex items-center gap-3 text-xs text-text-muted">
           {!onChatPage && (
             <button aria-label="Trợ lý AI (⌘J)" aria-pressed={dockOpen} title="Trợ lý AI (⌘J)" onClick={toggleDock}

@@ -69,3 +69,20 @@ def test_show_table_projects_columns():
 
 def test_unknown_tool():
     assert run_tool("rm_rf", "t", {}, TurnCache()).is_error
+
+
+def test_strict_tool_schemas_avoid_unsupported_keywords():
+    from app.agent.tools import TOOL_DEFS
+
+    def walk(node):
+        if isinstance(node, dict):
+            assert "maxItems" not in node
+            assert node.get("minItems", 0) in (0, 1)
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    for d in TOOL_DEFS:
+        walk(d["input_schema"])

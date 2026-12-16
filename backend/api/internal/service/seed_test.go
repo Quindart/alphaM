@@ -104,3 +104,16 @@ func TestRevokeSessionsByEmailIsCaseInsensitive(t *testing.T) {
 		t.Fatal("session should be revoked")
 	}
 }
+
+func TestSeedPipelinesIsIdempotent(t *testing.T) {
+	p := newPipelines(t, func(context.Context, []byte) ([]GraphErr, error) { return nil, nil })
+	ctx := context.Background()
+	n, err := SeedPipelines(ctx, p)
+	if err != nil || n != 2 {
+		t.Fatalf("first: %d %v", n, err)
+	}
+	n, err = SeedPipelines(ctx, p)
+	if err != nil || n != 0 {
+		t.Fatalf("second: %d %v", n, err)
+	}
+}

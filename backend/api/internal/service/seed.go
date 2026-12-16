@@ -67,3 +67,24 @@ func RevokeSessionsByEmail(ctx context.Context, repo *repository.Repo, store *au
 	}
 	return store.DeleteAllForUser(ctx, UUIDString(u))
 }
+
+// SeedPipelines creates the built-in pipelines that are missing (by slug).
+func SeedPipelines(ctx context.Context, p *Pipelines) (int, error) {
+	n := 0
+	for _, name := range []string{"market_overview", "symbol_analysis"} {
+		in, err := Template(name)
+		if err != nil {
+			return n, err
+		}
+		if _, err := p.Repo.Q.GetPipelineBySlug(ctx, in.Slug); err == nil {
+			continue
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return n, err
+		}
+		if _, err := p.Create(ctx, "", in); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
+}

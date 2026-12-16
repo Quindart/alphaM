@@ -25,21 +25,20 @@ def test_acquire_by_priority_and_sticky():
     assert pool.acquire("conv1").id == "b"  # sticky to b now
 
 
-def test_cooldown_expires_and_quota_waits_an_hour():
+def test_cooldown_expires_and_quota_is_retried_next_request():
     clock = Clock()
     pool = make(clock=clock)
     pool.mark_failed("a", Failure("cooldown", cooldown_s=30))
     pool.mark_failed("b", Failure("quota_exhausted"))
+    assert pool.acquire().id == "b"  # out of credit is not time-locked
+    pool.mark_failed("b", Failure("invalid"))
     assert pool.acquire().id == "c"
-    clock.t += 31
-    assert pool.acquire().id == "a"
-    pool.mark_failed("a", Failure("invalid"))
-    pool.mark_failed("c", Failure("invalid"))
+    pool.mark_failed("c", Failure("cooldown", cooldown_s=120))
     with pytest.raises(NoKeyAvailable) as err:
         pool.acquire()
-    assert err.value.retry_at == pytest.approx(1000 + 3600)
-    clock.t += 3600
-    assert pool.acquire().id == "b"
+    assert err.value.retry_at == pytest.approx(1000 + 30)
+    clock.t += 31
+    assert pool.acquire().id == "a"
 
 
 def test_invalid_never_returns_and_transient_is_ignored():

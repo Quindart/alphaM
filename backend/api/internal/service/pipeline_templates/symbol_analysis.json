@@ -1,0 +1,255 @@
+{
+  "slug": "symbol_analysis",
+  "title": "Phân tích một mã",
+  "description": "Giá 120 phiên, RSI/MA và tin gần đây của một mã, kèm nhận định. Dùng khi người dùng hỏi về một cổ phiếu cụ thể.",
+  "enabled_for_chat": true,
+  "graph": {
+    "nodes": [
+      {
+        "id": "p_symbol",
+        "type": "param",
+        "config": {
+          "name": "symbol",
+          "kind": "symbol",
+          "description": "Mã cổ phiếu, ví dụ HPG"
+        },
+        "position": {
+          "x": 0,
+          "y": 100
+        }
+      },
+      {
+        "id": "list",
+        "type": "symbol_list",
+        "config": {},
+        "position": {
+          "x": 220,
+          "y": 100
+        }
+      },
+      {
+        "id": "px",
+        "type": "vnstock",
+        "config": {
+          "days": 120
+        },
+        "position": {
+          "x": 440,
+          "y": 60
+        }
+      },
+      {
+        "id": "ind",
+        "type": "indicator",
+        "config": {
+          "indicators": [
+            {
+              "kind": "sma",
+              "period": 20
+            },
+            {
+              "kind": "sma",
+              "period": 50
+            },
+            {
+              "kind": "rsi",
+              "period": 14
+            }
+          ]
+        },
+        "position": {
+          "x": 680,
+          "y": 60
+        }
+      },
+      {
+        "id": "last",
+        "type": "sort_top",
+        "config": {
+          "column": "date",
+          "desc": true,
+          "limit": 10
+        },
+        "position": {
+          "x": 900,
+          "y": 0
+        }
+      },
+      {
+        "id": "news",
+        "type": "rss",
+        "config": {
+          "limit": 10
+        },
+        "position": {
+          "x": 440,
+          "y": 260
+        }
+      },
+      {
+        "id": "ai",
+        "type": "claude",
+        "config": {
+          "instructions": "Nhận định ngắn về xu hướng giá (so với MA20/MA50), RSI, và tin đáng chú ý của mã. Không khuyến nghị mua/bán; kết thúc bằng: Thông tin tham khảo, không phải khuyến nghị đầu tư.",
+          "effort": "low"
+        },
+        "position": {
+          "x": 900,
+          "y": 180
+        }
+      },
+      {
+        "id": "out_chart",
+        "type": "out_chart",
+        "config": {
+          "kind": "line",
+          "title": "Giá đóng cửa và MA",
+          "x": "date",
+          "y": [
+            "close",
+            "sma_20",
+            "sma_50"
+          ]
+        },
+        "position": {
+          "x": 1120,
+          "y": 60
+        }
+      },
+      {
+        "id": "out_last",
+        "type": "out_table",
+        "config": {
+          "title": "10 phiên gần nhất"
+        },
+        "position": {
+          "x": 1120,
+          "y": 0
+        }
+      },
+      {
+        "id": "out_ai",
+        "type": "out_text",
+        "config": {
+          "title": "Nhận định"
+        },
+        "position": {
+          "x": 1120,
+          "y": 180
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "from": {
+          "node": "p_symbol",
+          "port": "value"
+        },
+        "to": {
+          "node": "list",
+          "port": "params"
+        }
+      },
+      {
+        "id": "e2",
+        "from": {
+          "node": "list",
+          "port": "symbols"
+        },
+        "to": {
+          "node": "px",
+          "port": "symbols"
+        }
+      },
+      {
+        "id": "e3",
+        "from": {
+          "node": "list",
+          "port": "symbols"
+        },
+        "to": {
+          "node": "news",
+          "port": "symbols"
+        }
+      },
+      {
+        "id": "e4",
+        "from": {
+          "node": "px",
+          "port": "candles"
+        },
+        "to": {
+          "node": "ind",
+          "port": "candles"
+        }
+      },
+      {
+        "id": "e5",
+        "from": {
+          "node": "ind",
+          "port": "table"
+        },
+        "to": {
+          "node": "last",
+          "port": "table"
+        }
+      },
+      {
+        "id": "e6",
+        "from": {
+          "node": "ind",
+          "port": "table"
+        },
+        "to": {
+          "node": "out_chart",
+          "port": "table"
+        }
+      },
+      {
+        "id": "e7",
+        "from": {
+          "node": "last",
+          "port": "table"
+        },
+        "to": {
+          "node": "out_last",
+          "port": "table"
+        }
+      },
+      {
+        "id": "e8",
+        "from": {
+          "node": "last",
+          "port": "table"
+        },
+        "to": {
+          "node": "ai",
+          "port": "data"
+        }
+      },
+      {
+        "id": "e9",
+        "from": {
+          "node": "news",
+          "port": "news"
+        },
+        "to": {
+          "node": "ai",
+          "port": "data"
+        }
+      },
+      {
+        "id": "e10",
+        "from": {
+          "node": "ai",
+          "port": "text"
+        },
+        "to": {
+          "node": "out_ai",
+          "port": "text"
+        }
+      }
+    ]
+  }
+}

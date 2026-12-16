@@ -77,6 +77,7 @@ func main() {
 		}
 	}
 	keys := &service.LLMKeys{Repo: repo, Box: box, Redis: rdb}
+	integ := &service.Integrations{Repo: repo, Box: box, Redis: rdb}
 	conn, analysis, err := client.DialAnalysis(cfg.AnalysisGRPCAddr)
 	if err != nil {
 		log.Fatal(err)
@@ -84,15 +85,17 @@ func main() {
 	srv := &handler.Server{
 		Analysis: analysis, Cfg: cfg, Repo: repo, Sessions: store, Google: auth.NewGoogle(oc, verifier, rdb),
 		AuthSvc: &service.Auth{Repo: repo, Sessions: store, AdminEmails: cfg.AdminEmails}, Log: lg,
-		Keys: keys, Chat: alphamv1.NewChatServiceClient(conn), Streams: chat.NewRegistry(),
+		Keys: keys, Chat: alphamv1.NewChatServiceClient(conn), Streams: chat.NewRegistry(), Runs: chat.NewRegistry(),
+		Integrations: integ, Pipelines: alphamv1.NewPipelineServiceClient(conn),
 	}
+	srv.PipelineSvc = &service.Pipelines{Repo: repo, Redis: rdb, Validate: srv.Validator()}
 	httpSrv := &http.Server{Addr: cfg.HTTPAddr, Handler: handler.NewRouter(srv),
 		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 120 * time.Second}
 	glis, err := net.Listen("tcp", cfg.GRPCAddr)
 	if err != nil {
 		log.Fatal(err)
 	}
-	gsrv := grpcserver.New(grpcserver.Deps{Keys: keys, InternalToken: cfg.InternalGRPCToken})
+	gsrv := grpcserver.New(grpcserver.Deps{Keys: keys, Integrations: integ, InternalToken: cfg.InternalGRPCToken})
 	errCh := make(chan error, 2)
 	go func() {
 		lg.Info("grpc listening", "addr", cfg.GRPCAddr)

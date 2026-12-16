@@ -73,12 +73,15 @@ func newEnv(t *testing.T) env {
 	store := auth.NewStore(rdb, cfg.SessionTTL, cfg.SessionMaxAge)
 	s := &Server{
 		Cfg: cfg, Repo: repo, Sessions: store,
-		Google:  auth.NewGoogle(fakeEx{cfg: &oauth2.Config{Endpoint: oauth2.Endpoint{AuthURL: "https://accounts.google.com/auth"}}}, fakeV{}, rdb),
-		AuthSvc: &service.Auth{Repo: repo, Sessions: store, AdminEmails: cfg.AdminEmails},
-		Log:     slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Keys:    &service.LLMKeys{Repo: repo, Box: box, Redis: rdb},
-		Streams: chat.NewRegistry(),
+		Google:       auth.NewGoogle(fakeEx{cfg: &oauth2.Config{Endpoint: oauth2.Endpoint{AuthURL: "https://accounts.google.com/auth"}}}, fakeV{}, rdb),
+		AuthSvc:      &service.Auth{Repo: repo, Sessions: store, AdminEmails: cfg.AdminEmails},
+		Log:          slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Keys:         &service.LLMKeys{Repo: repo, Box: box, Redis: rdb},
+		Integrations: &service.Integrations{Repo: repo, Box: box, Redis: rdb},
+		Streams:      chat.NewRegistry(),
+		Runs:         chat.NewRegistry(),
 	}
+	s.PipelineSvc = &service.Pipelines{Repo: repo, Redis: rdb, Validate: s.Validator()}
 	return env{mr: mr, r: NewRouter(s), s: s}
 }
 
