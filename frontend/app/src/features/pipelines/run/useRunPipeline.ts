@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { streamSSE, type SSEEvent } from "@/lib/sse";
 import { customFetch } from "@/lib/api/fetcher";
 import type { GraphIssue } from "../graph/model";
@@ -54,6 +54,8 @@ export function useRunPipeline(pipelineId: string) {
   const [state, setState] = useState<RunState>(initialRun);
   const abort = useRef<AbortController | null>(null);
   const runIdRef = useRef<string | null>(null);
+
+  useEffect(() => () => abort.current?.abort(), []);
 
   const start = useCallback(async (params: Record<string, unknown>) => {
     abort.current?.abort();

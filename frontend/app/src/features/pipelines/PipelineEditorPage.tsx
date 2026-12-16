@@ -116,7 +116,8 @@ export function PipelineEditorPage({ id }: { id: string }) {
         </label>
         {running
           ? <Button size="sm" variant="outline" onClick={() => void run.cancel()}>Dừng</Button>
-          : <Button size="sm" disabled={loading || issues.length > 0} title={issues[0]?.message} onClick={() => (params.length ? setRunOpen(true) : void run.start({}))}>Chạy</Button>}
+          : <Button size="sm" disabled={loading || issues.length > 0 || dirty} title={dirty ? "Lưu trước khi chạy" : issues[0]?.message} onClick={() => (params.length ? setRunOpen(true) : void run.start({}))}>Chạy</Button>}
+        {dirty && !running && <span className="text-xs text-text-muted">Lưu trước khi chạy</span>}
         <Button size="sm" variant="outline" disabled={!dirty || update.isPending} onClick={save}>Lưu</Button>
       </header>
       {issues.length > 0 && <div className="border-b border-border px-3 py-1 text-xs text-down">{issues[0].message}</div>}

@@ -46,3 +46,21 @@ it("opens the provider modal from the properties panel of a provider node", asyn
   (await screen.findByRole("button", { name: "Cấu hình nguồn" })).click();
   expect(await screen.findByRole("heading", { name: "DNSE LightSpeed" })).toBeInTheDocument();
 });
+
+it("gates Run on a saved graph: disabled with a reason while dirty, enabled after save", async () => {
+  server.use(
+    http.get("/api/v1/admin/pipelines/p1", () => HttpResponse.json(pipeline)),
+    http.get("/api/v1/admin/pipeline-node-types", () => HttpResponse.json({ items: [
+      { type: "out_text", group: "output", label: "Văn bản", provider: null, inputs: [], outputs: [], config_schema: {} },
+    ] })),
+  );
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={qc}><PipelineEditorPage id="p1" /></QueryClientProvider>);
+  await screen.findByText("Phân tích một mã");
+  act(() => usePipelineStore.setState({ dirty: true }));
+  expect(screen.getByRole("button", { name: "Chạy" })).toBeDisabled();
+  expect(screen.getAllByText("Lưu trước khi chạy").length).toBeGreaterThan(0);
+  act(() => usePipelineStore.getState().markSaved());
+  expect(screen.getByRole("button", { name: "Chạy" })).toBeEnabled();
+  expect(screen.queryByText("Lưu trước khi chạy")).toBeNull();
+});
