@@ -43,7 +43,10 @@ def _block(i: int, v: Any) -> str:
         body = {"kind": "param", "value": v.value}
     else:
         body = {"kind": "unknown"}
-    return f'<data index="{i}">\n{json.dumps(body, ensure_ascii=False, default=str)}\n</data>'
+    payload = json.dumps(body, ensure_ascii=False, default=str)
+    # Escape markup so external text (RSS, Claude output) cannot close the wrapper; still valid JSON.
+    payload = payload.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
+    return f'<data index="{i}">\n{payload}\n</data>'
 
 
 def _run(inputs: dict[str, Any], cfg: ClaudeCfg, ctx: RunContext) -> dict[str, Any]:
