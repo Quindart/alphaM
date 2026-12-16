@@ -59,7 +59,7 @@ class ChatServicer(chat_pb2_grpc.ChatServiceServicer):
             return
         if isinstance(err, NoKeyAvailable):
             mins = max(1, round((err.retry_at - time.time()) / 60)) if err.retry_at else None
-            text = f"AI tạm thời quá tải, thử lại sau ~{mins} phút." if mins else "Chưa có khóa AI hoạt động, hãy báo quản trị viên."
+            text = f"AI tạm thời quá tải, thử lại sau ~{mins} phút." if mins else "Không có khóa AI nào dùng được (hết credit hoặc lỗi), hãy báo quản trị viên."
             yield events.notice("limit", text)
             context.abort(grpc.StatusCode.RESOURCE_EXHAUSTED, "no llm key available")
         if err is not None:

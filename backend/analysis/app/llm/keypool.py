@@ -21,7 +21,8 @@ class PoolKey:
     def usable(self, now: float) -> bool:
         if self.status == "invalid":
             return False
-        return not (self.status in ("cooldown", "quota_exhausted") and self.cooldown_until > now)
+        # quota_exhausted is not time-locked: the key is retried on the next request (credit may be topped up).
+        return not (self.status == "cooldown" and self.cooldown_until > now)
 
 
 @dataclass(frozen=True)
@@ -38,8 +39,6 @@ class NoKeyAvailable(Exception):
 
 
 class KeyPool:
-    QUOTA_RECHECK_S = 3600.0
-
     def __init__(self, reporter: Reporter | None = None, clock: Callable[[], float] = time.time) -> None:
         self._lock = threading.Lock()
         self._keys: list[PoolKey] = []
@@ -65,7 +64,7 @@ class KeyPool:
                     if conversation_id:
                         self._sticky[conversation_id] = k.id
                     return k
-            waits = [k.cooldown_until for k in self._keys if k.status in ("cooldown", "quota_exhausted")]
+            waits = [k.cooldown_until for k in self._keys if k.status == "cooldown"]
             raise NoKeyAvailable(min(waits) if waits else None)
 
     def mark_ok(self, key_id: str) -> None:
@@ -87,8 +86,6 @@ class KeyPool:
                 k.status = failure.status
                 if failure.status == "cooldown":
                     k.cooldown_until = now + max(failure.cooldown_s, 1.0)
-                elif failure.status == "quota_exhausted":
-                    k.cooldown_until = now + self.QUOTA_RECHECK_S
                 else:
                     k.cooldown_until = 0.0
                 until = k.cooldown_until or None
