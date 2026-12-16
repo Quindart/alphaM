@@ -1,3 +1,4 @@
+import json
 import logging
 from concurrent.futures import ThreadPoolExecutor
 
@@ -5,8 +6,17 @@ import grpc
 from google.protobuf.timestamp_pb2 import Timestamp
 
 from app.config import Settings
-from app.grpc.gen.alpham.v1 import common_pb2, llmkeys_pb2, llmkeys_pb2_grpc, marketdata_pb2_grpc
+from app.grpc.gen.alpham.v1 import (
+    common_pb2,
+    integrations_pb2,
+    integrations_pb2_grpc,
+    llmkeys_pb2,
+    llmkeys_pb2_grpc,
+    marketdata_pb2_grpc,
+)
 from app.llm.keypool import PoolKey
+from app.providers.base import ProviderSchema
+from app.providers.registry import ProviderConfig
 
 
 def ping_api(addr: str, message: str, timeout: float = 5.0) -> common_pb2.PingResponse:
@@ -39,6 +49,24 @@ def fetch_llm_keys(settings: Settings, timeout: float = 5.0) -> list[PoolKey]:
         )
         for k in resp.keys
     ]
+
+
+def register_providers(settings: Settings, schemas: list[ProviderSchema], timeout: float = 5.0) -> None:
+    req = integrations_pb2.RegisterProvidersRequest(providers=[
+        integrations_pb2.ProviderSchemaMsg(id=s.id, label=s.label, category=s.category,
+                                           capabilities=list(s.capabilities),
+                                           fields_json=json.dumps(s.to_json()["fields"], ensure_ascii=False))
+        for s in schemas])
+    with grpc.insecure_channel(settings.api_grpc_addr) as ch:
+        integrations_pb2_grpc.IntegrationServiceStub(ch).RegisterProviders(req, timeout=timeout,
+                                                                           metadata=_internal_md(settings))
+
+
+def fetch_provider_configs(settings: Settings, timeout: float = 5.0) -> list[ProviderConfig]:
+    with grpc.insecure_channel(settings.api_grpc_addr) as ch:
+        resp = integrations_pb2_grpc.IntegrationServiceStub(ch).GetProviderConfigs(
+            integrations_pb2.GetProviderConfigsRequest(), timeout=timeout, metadata=_internal_md(settings))
+    return [ProviderConfig(p.id, p.enabled, json.loads(p.config_json or "{}")) for p in resp.providers]
 
 
 class StatusReporter:
