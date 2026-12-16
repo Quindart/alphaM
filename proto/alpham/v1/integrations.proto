@@ -1,0 +1,27 @@
+syntax = "proto3";
+package alpham.v1;
+option go_package = "github.com/alpham/api/internal/grpc/gen/alpham/v1;alphamv1";
+
+// Implemented by the Go api for analysis only. Calls must carry x-internal-token.
+service IntegrationService {
+  rpc RegisterProviders(RegisterProvidersRequest) returns (RegisterProvidersResponse);
+  rpc GetProviderConfigs(GetProviderConfigsRequest) returns (GetProviderConfigsResponse);
+}
+
+message ProviderSchemaMsg {
+  string id = 1;
+  string label = 2;
+  string category = 3;
+  repeated string capabilities = 4;
+  string fields_json = 5; // JSON array of {key, label, type, required, help?, default?, options?}
+}
+message RegisterProvidersRequest { repeated ProviderSchemaMsg providers = 1; }
+message RegisterProvidersResponse {}
+
+message GetProviderConfigsRequest {}
+message ProviderConfigMsg {
+  string id = 1;
+  bool enabled = 2;
+  string config_json = 3; // decrypted: plain fields + secrets
+}
+message GetProviderConfigsResponse { repeated ProviderConfigMsg providers = 1; }
