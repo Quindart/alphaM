@@ -11,6 +11,114 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type LLMKeyStatus string
+
+const (
+	LLMKeyStatusUntested       LLMKeyStatus = "untested"
+	LLMKeyStatusOk             LLMKeyStatus = "ok"
+	LLMKeyStatusCooldown       LLMKeyStatus = "cooldown"
+	LLMKeyStatusQuotaExhausted LLMKeyStatus = "quota_exhausted"
+	LLMKeyStatusInvalid        LLMKeyStatus = "invalid"
+)
+
+func (e *LLMKeyStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = LLMKeyStatus(s)
+	case string:
+		*e = LLMKeyStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for LLMKeyStatus: %T", src)
+	}
+	return nil
+}
+
+type NullLLMKeyStatus struct {
+	LLMKeyStatus LLMKeyStatus
+	Valid        bool // Valid is true if LLMKeyStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullLLMKeyStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.LLMKeyStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.LLMKeyStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullLLMKeyStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.LLMKeyStatus), nil
+}
+
+func (e LLMKeyStatus) Valid() bool {
+	switch e {
+	case LLMKeyStatusUntested,
+		LLMKeyStatusOk,
+		LLMKeyStatusCooldown,
+		LLMKeyStatusQuotaExhausted,
+		LLMKeyStatusInvalid:
+		return true
+	}
+	return false
+}
+
+type MessageRole string
+
+const (
+	MessageRoleUser      MessageRole = "user"
+	MessageRoleAssistant MessageRole = "assistant"
+)
+
+func (e *MessageRole) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = MessageRole(s)
+	case string:
+		*e = MessageRole(s)
+	default:
+		return fmt.Errorf("unsupported scan type for MessageRole: %T", src)
+	}
+	return nil
+}
+
+type NullMessageRole struct {
+	MessageRole MessageRole
+	Valid       bool // Valid is true if MessageRole is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullMessageRole) Scan(value interface{}) error {
+	if value == nil {
+		ns.MessageRole, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.MessageRole.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullMessageRole) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.MessageRole), nil
+}
+
+func (e MessageRole) Valid() bool {
+	switch e {
+	case MessageRoleUser,
+		MessageRoleAssistant:
+		return true
+	}
+	return false
+}
+
 type UserRole string
 
 const (
@@ -120,6 +228,80 @@ type AuditLog struct {
 	TargetID  pgtype.UUID
 	Metadata  []byte
 	Ip        string
+	CreatedAt pgtype.Timestamptz
+}
+
+type ChatAttachment struct {
+	ID             pgtype.UUID
+	UserID         pgtype.UUID
+	ConversationID pgtype.UUID
+	Name           string
+	Mime           string
+	Size           int64
+	Sha256         string
+	Path           string
+	CreatedAt      pgtype.Timestamptz
+}
+
+type Conversation struct {
+	ID        pgtype.UUID
+	UserID    pgtype.UUID
+	Title     string
+	Archived  bool
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+}
+
+type LLMKey struct {
+	ID            pgtype.UUID
+	Provider      string
+	Label         string
+	Ciphertext    []byte
+	Nonce         []byte
+	Last4         string
+	Priority      int32
+	Enabled       bool
+	Status        LLMKeyStatus
+	CooldownUntil pgtype.Timestamptz
+	LastUsedAt    pgtype.Timestamptz
+	LastError     string
+	CreatedBy     pgtype.UUID
+	CreatedAt     pgtype.Timestamptz
+	UpdatedAt     pgtype.Timestamptz
+}
+
+type LLMUsage struct {
+	ID               int64
+	KeyID            pgtype.UUID
+	UserID           pgtype.UUID
+	Feature          string
+	Model            string
+	InputTokens      int32
+	OutputTokens     int32
+	CacheReadTokens  int32
+	CacheWriteTokens int32
+	CreatedAt        pgtype.Timestamptz
+}
+
+type Message struct {
+	ID             pgtype.UUID
+	ConversationID pgtype.UUID
+	Seq            int32
+	Role           MessageRole
+	Content        []byte
+	Ui             []byte
+	Model          string
+	Usage          []byte
+	KeyID          pgtype.UUID
+	Interrupted    bool
+	CreatedAt      pgtype.Timestamptz
+}
+
+type MessageFeedback struct {
+	MessageID pgtype.UUID
+	UserID    pgtype.UUID
+	Rating    int16
+	Comment   string
 	CreatedAt pgtype.Timestamptz
 }
 
