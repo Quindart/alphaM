@@ -1,0 +1,70 @@
+syntax = "proto3";
+package alpham.v1;
+option go_package = "github.com/alpham/api/internal/grpc/gen/alpham/v1;alphamv1";
+
+// Implemented by analysis (Python). The Go api is the only caller.
+service ChatService {
+  rpc ChatStream(ChatStreamRequest) returns (stream ChatEvent);
+  rpc TestLLMKey(TestLLMKeyRequest) returns (TestLLMKeyResponse);
+  rpc SuggestTitle(SuggestTitleRequest) returns (SuggestTitleResponse);
+}
+
+message ChatStreamRequest {
+  string conversation_id = 1;
+  // JSON array of prior Anthropic messages ({role, content}); replayed unchanged.
+  string history_json = 2;
+  // JSON array of the new user message's content blocks (image/document blocks first, text last).
+  string user_content_json = 3;
+  string effort = 4; // "low" | "medium"
+}
+
+message ChatEvent {
+  oneof event {
+    TokenEvent token = 1;
+    ToolStepEvent tool_step = 2;
+    BlockEvent block = 3;
+    DoneEvent done = 4;
+  }
+}
+
+message TokenEvent { string text = 1; }
+
+message ToolStepEvent {
+  string id = 1;
+  string name = 2;
+  string label = 3;
+  string status = 4; // running | done | error
+  int32 ms = 5;
+}
+
+message BlockEvent {
+  string id = 1;
+  string type = 2; // chart | table | notice | ...
+  int32 v = 3;
+  string payload_json = 4;
+}
+
+message DoneEvent {
+  // JSON array of the Anthropic messages this turn appended after the user message.
+  string turn_messages_json = 1;
+  // {"input_tokens","output_tokens","cache_read_input_tokens","cache_creation_input_tokens"}
+  string usage_json = 2;
+  string key_id = 3;
+  string model = 4;
+  string stop_reason = 5;
+}
+
+message TestLLMKeyRequest { string api_key = 1; }
+message TestLLMKeyResponse {
+  bool ok = 1;
+  string status = 2; // ok | invalid | quota_exhausted | cooldown | error
+  string error = 3;
+}
+
+message SuggestTitleRequest { string text = 1; }
+message SuggestTitleResponse {
+  string title = 1;
+  string key_id = 2;
+  string usage_json = 3;
+  string model = 4;
+}
