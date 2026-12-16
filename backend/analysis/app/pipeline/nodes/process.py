@@ -23,7 +23,7 @@ def _need(t: Table, *cols: str) -> None:
 class IndicatorSpec(BaseModel):
     model_config = ConfigDict(extra="forbid")
     kind: Literal["sma", "ema", "rsi", "macd", "bollinger"]
-    period: int = Field(default=14, ge=2, le=200)
+    period: int = Field(default=14, ge=2, le=200, description="Window length; not used by macd (fixed 12/26/9).")
 
 
 class IndicatorCfg(BaseModel):
@@ -84,6 +84,8 @@ class FilterCfg(BaseModel):
 def _match(cell: Any, c: Condition) -> bool:
     if c.op == "contains":
         return str(c.value).lower() in str(cell or "").lower()
+    if cell is None:  # null (e.g. indicator warm-up) only matches "!="
+        return c.op == "!="
     if isinstance(c.value, float | int) and isinstance(cell, int | float) and not isinstance(cell, bool):
         a, b = float(cell), float(c.value)
     else:

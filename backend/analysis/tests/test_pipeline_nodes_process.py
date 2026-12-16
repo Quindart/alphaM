@@ -19,16 +19,85 @@ def test_expr_with_names_and_rejects_attributes():
         evaluate("x + 1", {})
 
 
-def test_indicators_match_hand_values():
-    xs = [1.0, 2, 3, 4, 5, 6]
-    assert ind.sma(xs, 3) == [None, None, 2.0, 3.0, 4.0, 5.0]
+CLOSES = [44.34, 44.09, 44.15, 43.61, 44.33, 44.83, 45.10, 45.42, 45.84, 46.08,
+          45.89, 46.03, 45.61, 46.28, 46.28, 46.00, 46.03, 46.41, 46.22, 45.64,
+          46.21, 46.25, 45.71, 46.45, 45.78, 45.35, 44.03, 44.18, 44.22, 44.57,
+          43.42, 42.66, 43.13, 43.50, 44.20, 44.75, 44.40, 43.90, 44.60, 45.30]
+
+
+def naive_ema(xs, n):
+    # independent: seed = SMA of first n, then alpha = 2/(n+1) recursion
+    alpha = 2.0 / (n + 1)
+    out = [None] * (n - 1)
+    v = sum(xs[:n]) / n
+    out.append(v)
+    for x in xs[n:]:
+        v = alpha * x + (1 - alpha) * v
+        out.append(v)
+    return out
+
+
+def test_sma_and_ema_exact():
+    assert ind.sma([1.0, 2, 3, 4, 5, 6], 3) == [None, None, 2.0, 3.0, 4.0, 5.0]
     assert ind.ema([2.0, 4, 6], 2)[1:] == [3.0, 5.0]
-    up = [float(i) for i in range(1, 20)]
-    assert ind.rsi(up, 14)[-1] == 100.0
-    mid, upper, lower = ind.bollinger([2.0, 2, 2], 3)
-    assert (mid[-1], upper[-1], lower[-1]) == (2.0, 2.0, 2.0)
-    m, s, h = ind.macd([float(i) for i in range(40)])
-    assert m[-1] is not None and s[-1] is not None and abs(h[-1] - (m[-1] - s[-1])) < 1e-9
+    got = ind.ema(CLOSES, 10)
+    want = naive_ema(CLOSES, 10)
+    for i in (9, 10, 25, len(CLOSES) - 1):
+        assert got[i] == pytest.approx(want[i], abs=1e-6)
+
+
+def test_rsi_wilder_exact():
+    xs = CLOSES[:20]
+    n = 14
+    d = [xs[i] - xs[i - 1] for i in range(1, len(xs))]
+    ag = sum(x for x in d[:n] if x > 0) / n
+    al = sum(-x for x in d[:n] if x < 0) / n
+    want = {n: 100 - 100 / (1 + ag / al)}
+    for i in range(n, len(d)):
+        ag = (ag * (n - 1) + max(d[i], 0)) / n
+        al = (al * (n - 1) + max(-d[i], 0)) / n
+        want[i + 1] = 100 - 100 / (1 + ag / al)
+    got = ind.rsi(xs, n)
+    assert got[:n] == [None] * n
+    assert 0 < want[n] < 100 and want[n] != want[19]
+    for i in (n, n + 2, 19):
+        assert got[i] == pytest.approx(want[i], abs=1e-6)
+    assert ind.rsi([float(i) for i in range(1, 20)], 14)[-1] == 100.0
+
+
+def test_macd_exact():
+    f, s = naive_ema(CLOSES, 12), naive_ema(CLOSES, 26)
+    line = [None if a is None or b is None else a - b for a, b in zip(f, s)]
+    vals = [v for v in line if v is not None]
+    sig_vals = naive_ema(vals, 9)
+    sig = [None] * 25 + sig_vals
+    m, sg, h = ind.macd(CLOSES)
+    assert m[24] is None and m[25] == pytest.approx(line[25], abs=1e-6)
+    for i in (25, 30, 33, 34, len(CLOSES) - 1):
+        assert m[i] == pytest.approx(line[i], abs=1e-6)
+    assert sg[32] is None
+    for i in (33, 36, len(CLOSES) - 1):
+        assert sg[i] == pytest.approx(sig[i], abs=1e-6)
+        assert h[i] == pytest.approx(line[i] - sig[i], abs=1e-6)
+    assert line[-1] != sig[-1]
+
+
+def test_bollinger_exact():
+    import math
+    mid, up, lo = ind.bollinger([1.0, 2, 3, 4, 5], 5)  # mean 3, population sd sqrt(2)
+    assert mid[-1] == pytest.approx(3.0, abs=1e-6)
+    assert up[-1] == pytest.approx(3 + 2 * math.sqrt(2), abs=1e-6)
+    assert lo[-1] == pytest.approx(3 - 2 * math.sqrt(2), abs=1e-6)
+    xs = CLOSES[:25]
+    mid, up, lo = ind.bollinger(xs, 20, 2.0)
+    assert mid[18] is None
+    for i in (19, 22, 24):
+        w = xs[i - 19:i + 1]
+        mean = sum(w) / 20
+        sd = (sum((x - mean) ** 2 for x in w) / 20) ** 0.5
+        assert mid[i] == pytest.approx(mean, abs=1e-6)
+        assert up[i] == pytest.approx(mean + 2 * sd, abs=1e-6)
+        assert lo[i] == pytest.approx(mean - 2 * sd, abs=1e-6)
 
 
 def test_param_node_coerces_and_requires():
@@ -82,3 +151,13 @@ def test_filter_sort_join_compute():
     assert j.rows == [{"symbol": "A", "chg": 2.0, "r_chg": 9.0, "pe": 10.0}]
     c = run(process.COMPUTE, {"table": t}, {"column": "chg2", "expr": "chg * 2"})["table"]
     assert [row["chg2"] for row in c.rows] == [4.0, -2.0, 10.0]
+
+
+def test_filter_null_cells_never_match_ordering_ops():
+    t = make_table("indicators", [{"symbol": "A", "rsi": None}, {"symbol": "B", "rsi": 55.0}, {"symbol": "C", "rsi": 20.0}])
+    gt = run(process.FILTER, {"table": t}, {"conditions": [{"column": "rsi", "op": ">", "value": 0}]})["table"]
+    assert [r["symbol"] for r in gt.rows] == ["B", "C"]
+    lt = run(process.FILTER, {"table": t}, {"conditions": [{"column": "rsi", "op": "<", "value": 100}]})["table"]
+    assert [r["symbol"] for r in lt.rows] == ["B", "C"]
+    ne = run(process.FILTER, {"table": t}, {"conditions": [{"column": "rsi", "op": "!=", "value": 55}]})["table"]
+    assert [r["symbol"] for r in ne.rows] == ["A", "C"]
