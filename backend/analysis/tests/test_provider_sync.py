@@ -75,3 +75,20 @@ def test_sync_start_retries_until_api_up(settings):
     time.sleep(0.3)
     sync.stop()
     assert attempts["n"] >= 2 and reg.state("rss")[0] == "ready"
+
+
+def test_defaults_apply_while_api_down(settings):
+    reg = ProviderRegistry(DEFAULT_PROVIDERS)
+
+    def register():
+        raise RuntimeError("api down")
+
+    s = settings.model_copy(update={"key_refresh_seconds": 0.05})
+    sync = ProviderSync(s, reg, fetch=list, register=register, pubsub_factory=lambda: None)
+    sync.start()
+    time.sleep(0.3)
+    try:
+        assert reg.state("rss")[0] == "ready"
+        assert sync._threads[0].is_alive()
+    finally:
+        sync.stop()

@@ -66,10 +66,10 @@ class ProviderSync:
             self.refresh()
 
     def _bootstrap_and_periodic(self) -> None:
+        self._reg.apply([])  # defaults first: free sources work while the api is down
         while not self._stop.is_set() and not self.register():
             self._stop.wait(min(self._s.key_refresh_seconds, 5.0))
-        if not self.refresh():
-            self._reg.apply([])
+        self.refresh()
         while not self._stop.wait(self._s.key_refresh_seconds):
             self.refresh()
 
