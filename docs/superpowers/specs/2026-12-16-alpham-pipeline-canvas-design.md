@@ -211,3 +211,12 @@ P1 + P3 đủ để chat hết trả lời "không lấy được số liệu", 
 - Nguồn vnstock nào hoạt động từ IP của server (KBS / VCI).
 - Tài liệu DNSE bản hiện hành (trước / sau KRX) và các topic công khai.
 - Feed RSS còn hoạt động của CafeF / Vietstock và điều khoản sử dụng.
+
+## 14. Khóa nguồn bên thứ ba và nguồn miễn phí dự phòng (bổ sung 2026-12-16)
+
+- **Coi mọi nguồn có key là API bên thứ ba:** vnstock (gói trả phí hoặc gói miễn phí `vnstock-oapi`), DNSE, SSI. Mỗi nguồn có key riêng, lưu mã hóa theo §9a.
+- **Cập nhật key lúc chạy:** dán key vào modal là áp dụng ngay (hot-reload qua `integrations:changed`), không restart, không sửa code. Key trống hoặc bị xóa thì nguồn coi như "không có key".
+- **Trạng thái nguồn:** `ready` khi có key và kiểm tra kết nối được; `needs_key` khi không có key; `error` khi key sai hoặc hết hạn.
+- **Định tuyến theo khả năng (capability):** mỗi khả năng (giá, nến, tin, chỉ số) có `primary` (nguồn có key) và `fallback` (nguồn miễn phí). Khi primary `needs_key`, `error` hoặc lỗi lúc chạy, dùng fallback. Nếu cả hai không dùng được, node báo lỗi rõ ràng.
+- **Nguồn miễn phí:** tin RSS không cần key. Với giá cổ phiếu Việt Nam, nguồn miễn phí phải được xác minh trước khi bật làm fallback; cấu hình định tuyến cho phép chọn nguồn này mà không sửa code.
+- **Giới hạn đã biết:** theo giấy phép Community, gói miễn phí chỉ dùng cho cá nhân, học tập và nghiên cứu. Triển khai phục vụ nhiều người dùng cần gói phù hợp.
