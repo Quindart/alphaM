@@ -1,0 +1,18 @@
+openapi: 3.0.3
+info: { title: AlphaM API, version: 0.1.0 }
+servers: [{ url: /api/v1 }]
+components:
+  securitySchemes:
+    cookieAuth: { type: apiKey, in: cookie, name: alpham_sid }
+security: [{ cookieAuth: [] }]
+paths:
+  /auth/google/login: { $ref: paths/auth.yml#/login }
+  /auth/google/callback: { $ref: paths/auth.yml#/callback }
+  /auth/logout: { $ref: paths/auth.yml#/logout }
+  /auth/logout-all: { $ref: paths/auth.yml#/logoutAll }
+  /me: { $ref: paths/me.yml#/me }
+  /admin/users: { $ref: paths/admin.yml#/users }
+  /admin/users/{id}: { $ref: paths/admin.yml#/user }
+  /admin/audit-logs: { $ref: paths/admin.yml#/auditLogs }
+  /system/ping-analysis: { $ref: paths/system.yml#/pingAnalysis }
+  /chat/demo/stream: { $ref: paths/system.yml#/demoStream }

@@ -1,0 +1,31 @@
+---
+import "@fontsource/poppins/400.css";
+import "@fontsource/poppins/500.css";
+---
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/logo.png" />
+    <title>AlphaM — phân tích swing trading thị trường Việt Nam</title>
+  </head>
+  <body>
+    <header>
+      <img src="/logo.png" alt="AlphaM" width="24" height="24" />
+      <a class="cta" href="/api/v1/auth/google/login?redirect_to=/app">Đăng nhập</a>
+    </header>
+    <main>
+      <img class="hero" src="/alpham-bg.png" alt="AlphaM" />
+      <p>Nền tảng nội bộ: lọc cổ phiếu theo chiến lược swing, chấm điểm rủi ro, kế hoạch giao dịch và trợ lý AI.</p>
+      <p class="muted">Thông tin tham khảo, không phải khuyến nghị đầu tư.</p>
+    </main>
+    <style is:global>
+      body { margin: 0; background: #0b0b0b; color: #ededed; font: 14px/1.5 Poppins, system-ui, sans-serif; }
+      header { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 24px; border-bottom: 1px solid #232323; }
+      .cta { color: #0b0b0b; background: #fff; padding: 6px 14px; border-radius: 2px; text-decoration: none; font-size: 13px; font-weight: 500; }
+      main { max-width: 720px; margin: 64px auto; padding: 0 24px; }
+      .hero { width: 100%; border: 1px solid #232323; }
+      .muted { color: #8c8c8c; font-size: 12px; }
+    </style>
+  </body>
+</html>

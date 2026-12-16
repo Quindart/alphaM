@@ -29,3 +29,6 @@ __pycache__/
 coverage/
 playwright-report/
 test-results/
+
+# superpowers scratch (SDD ledgers, briefs, reviews)
+.superpowers/

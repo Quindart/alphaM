@@ -1,0 +1,35 @@
+login:
+  get:
+    operationId: authGoogleLogin
+    tags: [auth]
+    security: []
+    parameters:
+      - { name: redirect_to, in: query, required: false, schema: { type: string } }
+    responses:
+      '302': { description: Redirect to Google; sets the alpham_oauth state-binding cookie, headers: { Location: { schema: { type: string } }, Set-Cookie: { schema: { type: string } } } }
+callback:
+  get:
+    operationId: authGoogleCallback
+    tags: [auth]
+    security: []
+    parameters:
+      - { name: code, in: query, required: true, schema: { type: string } }
+      - { name: state, in: query, required: true, schema: { type: string } }
+    responses:
+      '302': { description: Redirect to app, headers: { Location: { schema: { type: string } }, Set-Cookie: { schema: { type: string } } } }
+      '400': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '409': { $ref: ../schemas/common.yml#/ProblemResponse }
+logout:
+  post:
+    operationId: authLogout
+    tags: [auth]
+    responses:
+      '204': { description: Logged out }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+logoutAll:
+  post:
+    operationId: authLogoutAll
+    tags: [auth]
+    responses:
+      '204': { description: All sessions revoked }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }

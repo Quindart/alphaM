@@ -1,0 +1,31 @@
+[project]
+name = "alpham-analysis"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "flask>=3.0",
+  "waitress>=3.0",
+  "grpcio>=1.66",
+  "protobuf>=7.37",
+  "sqlalchemy>=2.0",
+  "psycopg[binary]>=3.2",
+  "alembic>=1.13",
+  "pydantic-settings>=2.4",
+  "prometheus-client>=0.21",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11", "types-protobuf", "grpcio-testing>=1.66"]
+
+[tool.ruff]
+line-length = 110
+extend-exclude = ["app/grpc/gen"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+exclude = ["app/grpc/gen"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

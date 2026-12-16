@@ -1,0 +1,8 @@
+syntax = "proto3";
+package alpham.v1;
+option go_package = "github.com/alpham/api/internal/grpc/gen/alpham/v1;alphamv1";
+import "alpham/v1/common.proto";
+
+service MarketDataService {
+  rpc Ping(PingRequest) returns (PingResponse);
+}

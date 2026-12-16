@@ -1,0 +1,15 @@
+name: alpham-edge
+services:
+  edge:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      PROD_HOST: ${PROD_HOST}
+      STAGING_HOST: ${STAGING_HOST}
+    volumes:
+      - ../nginx/edge.conf:/etc/nginx/templates/default.conf.template:ro
+      - /srv/alpham/certs:/certs:ro
+    networks: [edge]
+networks:
+  edge: { external: true }

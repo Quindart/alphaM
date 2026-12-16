@@ -1,0 +1,18 @@
+pingAnalysis:
+  get:
+    operationId: systemPingAnalysis
+    tags: [system]
+    responses:
+      '200': { description: Pong from analysis, content: { application/json: { schema: { $ref: ../schemas/user.yml#/PingResult } } } }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '502': { $ref: ../schemas/common.yml#/ProblemResponse }
+demoStream:
+  get:
+    operationId: chatDemoStream
+    tags: [chat]
+    parameters:
+      - { name: prompt, in: query, required: false, schema: { type: string, maxLength: 200 } }
+    responses:
+      '200': { description: 'SSE stream (events: token, done)', content: { text/event-stream: { schema: { type: string } } } }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }

@@ -1,0 +1,7 @@
+me:
+  get:
+    operationId: getMe
+    tags: [me]
+    responses:
+      '200': { description: Current user, content: { application/json: { schema: { $ref: ../schemas/user.yml#/User } } } }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }

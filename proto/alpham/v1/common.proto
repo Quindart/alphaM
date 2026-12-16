@@ -1,0 +1,11 @@
+syntax = "proto3";
+package alpham.v1;
+option go_package = "github.com/alpham/api/internal/grpc/gen/alpham/v1;alphamv1";
+import "google/protobuf/timestamp.proto";
+
+message PingRequest { string message = 1; }
+message PingResponse {
+  string message = 1;
+  string service = 2;
+  google.protobuf.Timestamp server_time = 3;
+}

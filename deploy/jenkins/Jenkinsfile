@@ -1,0 +1,144 @@
+// Multibranch Pipeline -> Build Configuration -> Script Path = deploy/jenkins/Jenkinsfile
+// Agent requirements: docker (+buildx), go >= 1.26 (golangci-lint, sqlc, oapi-codegen run via `go run`, pinned in the Makefiles), buf, node/pnpm, uv, trivy, shellcheck.
+// Jenkins credential IDs: ghcr-token, vps-ssh. Server .env files are provisioned by hand on the VPS (see deploy/README.md).
+// Global env vars (Manage Jenkins -> System): VPS_HOST, STAGING_HOST, PROD_HOST.
+pipeline {
+  agent any
+  options { timestamps(); disableConcurrentBuilds(); buildDiscarder(logRotator(numToKeepStr: '30')) }
+  environment {
+    GHCR_ORG = 'CHANGE_ME_GHCR_ORG'   // fill in once the org is decided (spec #1 open question)
+    REGISTRY = "ghcr.io/${GHCR_ORG}"
+    SHA_TAG = "${env.GIT_COMMIT.take(12)}"
+    IMAGE_TAG = "${env.TAG_NAME ?: env.GIT_COMMIT.take(12)}"
+  }
+  stages {
+    stage('Changes') {
+      steps {
+        script {
+          def base = env.TAG_NAME ? 'HEAD~1' : (env.GIT_PREVIOUS_SUCCESSFUL_COMMIT ?: 'HEAD~1')
+          // A failing diff (shallow clone, unknown base) must never silently skip tests: treat as "everything changed".
+          def diffRc = sh(script: "git diff --name-only ${base} HEAD > .changed-files", returnStatus: true)
+          def changed = diffRc == 0 ? readFile('.changed-files').trim() : ''
+          def all = diffRc != 0 || env.TAG_NAME != null || changed.contains('deploy/jenkins/') || changed.contains('proto/') || changed.contains('deploy/')
+          env.CH_API      = (all || changed.contains('backend/api/')).toString()
+          env.CH_ANALYSIS = (all || changed.contains('backend/analysis/')).toString()
+          env.CH_WEB      = (all || changed.contains('frontend/') || changed.contains('backend/api/api/')).toString()
+          echo "api=${env.CH_API} analysis=${env.CH_ANALYSIS} web=${env.CH_WEB}"
+        }
+      }
+    }
+    stage('Contracts') {
+      steps {
+        sh 'git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main'
+        // First run: main has no proto/ yet, so there is nothing to compare against.
+        sh '''cd proto && buf lint
+          if git cat-file -e refs/remotes/origin/main:proto 2>/dev/null; then
+            buf breaking --against "../.git#ref=refs/remotes/origin/main,subdir=proto"
+          else
+            echo "origin/main has no proto/ yet: skipping buf breaking"
+          fi'''
+        sh 'cd frontend/app && pnpm install --frozen-lockfile'
+        sh 'make gen-check'
+      }
+    }
+    stage('Test') {
+      parallel {
+        stage('api')      { when { environment name: 'CH_API', value: 'true' }      steps { sh 'make -C backend/api lint test' } }
+        stage('analysis') { when { environment name: 'CH_ANALYSIS', value: 'true' } steps { sh 'make -C backend/analysis install lint test' } }
+        stage('web')      { when { environment name: 'CH_WEB', value: 'true' }      steps { sh 'make -C frontend/app install lint test build' } }
+        stage('deploy-scripts') { steps { sh 'deploy/scripts/test/test-deploy.sh && shellcheck deploy/scripts/*.sh scripts/*.sh' } }
+      }
+    }
+    stage('gRPC contract') {
+      when { anyOf { environment name: 'CH_API', value: 'true'; environment name: 'CH_ANALYSIS', value: 'true' } }
+      steps { sh './scripts/contract-grpc.sh' }
+    }
+    stage('Build & scan') {
+      when { not { buildingTag() } }
+      steps {
+        sh """
+          docker build -t ${REGISTRY}/alpham-api:${IMAGE_TAG} backend/api
+          docker build -t ${REGISTRY}/alpham-analysis:${IMAGE_TAG} backend/analysis
+          docker build -t ${REGISTRY}/alpham-web:${IMAGE_TAG} -f frontend/Dockerfile .
+        """
+        script {
+          for (img in ['alpham-api', 'alpham-analysis', 'alpham-web']) {
+            sh "trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed ${REGISTRY}/${img}:${IMAGE_TAG}"
+          }
+        }
+      }
+    }
+    stage('Push') {
+      when { branch 'main' }
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'ghcr-token', usernameVariable: 'U', passwordVariable: 'T')]) {
+          sh 'echo "$T" | docker login ghcr.io -u "$U" --password-stdin'
+          sh """
+            for img in alpham-api alpham-analysis alpham-web; do
+              docker tag ${REGISTRY}/\$img:${SHA_TAG} ${REGISTRY}/\$img:staging
+              docker push ${REGISTRY}/\$img:${SHA_TAG}
+              docker push ${REGISTRY}/\$img:staging
+            done
+          """
+        }
+      }
+    }
+    stage('Promote tag') {
+      // Tag vX.Y.Z: no rebuild - retag the exact <sha> image that already passed staging (spec #1 section 9)
+      when { buildingTag() }
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'ghcr-token', usernameVariable: 'U', passwordVariable: 'T')]) {
+          sh 'echo "$T" | docker login ghcr.io -u "$U" --password-stdin'
+          sh """
+            for img in alpham-api alpham-analysis alpham-web; do
+              docker buildx imagetools create -t ${REGISTRY}/\$img:${TAG_NAME} -t ${REGISTRY}/\$img:prod ${REGISTRY}/\$img:${SHA_TAG}
+            done
+          """
+        }
+      }
+    }
+    stage('Deploy staging') {
+      when { branch 'main' }
+      steps { deployTo('staging') }
+    }
+    stage('Smoke staging') {
+      when { branch 'main' }
+      steps { smoke('staging') }
+    }
+    stage('Approve prod') {
+      when { buildingTag() }
+      agent none
+      steps { timeout(time: 24, unit: 'HOURS') { input message: "Deploy ${IMAGE_TAG} to prod?", ok: 'Deploy' } }
+    }
+    stage('Deploy prod') {
+      when { buildingTag() }
+      steps { deployTo('prod') }
+    }
+    stage('Smoke prod') {
+      when { buildingTag() }
+      steps { smoke('prod') }
+    }
+  }
+  post {
+    always { sh 'docker logout ghcr.io || true' }
+    failure { echo "Build failed: ${env.BUILD_URL}" }  // notification channel: spec #1 open question
+  }
+}
+
+def deployTo(String envName) {
+  sshagent(['vps-ssh']) {
+    sh """
+      ssh -o StrictHostKeyChecking=yes deploy@\$VPS_HOST '
+        cd /srv/alpham/repo && git fetch --tags && git checkout -f ${env.GIT_COMMIT} &&
+        deploy/scripts/deploy.sh ${envName} ${IMAGE_TAG}'
+    """
+  }
+}
+
+def smoke(String envName) {
+  // Unauthenticated smoke only: no SMOKE_SID, so the authenticated e2e test auto-skips (e2e/ arrives in Task 17).
+  def host = (envName == 'prod') ? env.PROD_HOST : env.STAGING_HOST
+  withEnv(["BASE_URL=https://${host}"]) {
+    sh 'cd e2e && pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium && pnpm test'
+  }
+}

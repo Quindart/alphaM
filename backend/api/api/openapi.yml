@@ -1,0 +1,372 @@
+openapi: 3.0.3
+info:
+  title: AlphaM API
+  version: 0.1.0
+servers:
+  - url: /api/v1
+security:
+  - cookieAuth: []
+paths:
+  /auth/google/login:
+    get:
+      operationId: authGoogleLogin
+      tags:
+        - auth
+      security: []
+      parameters:
+        - name: redirect_to
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to Google; sets the alpham_oauth state-binding cookie
+          headers:
+            Location:
+              schema:
+                type: string
+            Set-Cookie:
+              schema:
+                type: string
+  /auth/google/callback:
+    get:
+      operationId: authGoogleCallback
+      tags:
+        - auth
+      security: []
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to app
+          headers:
+            Location:
+              schema:
+                type: string
+            Set-Cookie:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/ProblemResponse'
+        '409':
+          $ref: '#/components/responses/ProblemResponse'
+  /auth/logout:
+    post:
+      operationId: authLogout
+      tags:
+        - auth
+      responses:
+        '204':
+          description: Logged out
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
+  /auth/logout-all:
+    post:
+      operationId: authLogoutAll
+      tags:
+        - auth
+      responses:
+        '204':
+          description: All sessions revoked
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
+  /me:
+    get:
+      operationId: getMe
+      tags:
+        - me
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
+  /admin/users:
+    get:
+      operationId: adminListUsers
+      tags:
+        - admin
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Users
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
+        '403':
+          $ref: '#/components/responses/ProblemResponse'
+  /admin/users/{id}:
+    patch:
+      operationId: adminUpdateUser
+      tags:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUpdateUserRequest'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/ProblemResponse'
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
+        '403':
+          $ref: '#/components/responses/ProblemResponse'
+        '404':
+          $ref: '#/components/responses/ProblemResponse'
+  /admin/audit-logs:
+    get:
+      operationId: adminListAuditLogs
+      tags:
+        - admin
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Audit logs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLogPage'
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
+        '403':
+          $ref: '#/components/responses/ProblemResponse'
+  /system/ping-analysis:
+    get:
+      operationId: systemPingAnalysis
+      tags:
+        - system
+      responses:
+        '200':
+          description: Pong from analysis
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PingResult'
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
+        '403':
+          $ref: '#/components/responses/ProblemResponse'
+        '502':
+          $ref: '#/components/responses/ProblemResponse'
+  /chat/demo/stream:
+    get:
+      operationId: chatDemoStream
+      tags:
+        - chat
+      parameters:
+        - name: prompt
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        '200':
+          description: 'SSE stream (events: token, done)'
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: alpham_sid
+  schemas:
+    Problem:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+        - request_id
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+        request_id:
+          type: string
+    User:
+      type: object
+      required:
+        - id
+        - email
+        - name
+        - avatar_url
+        - role
+        - status
+        - created_at
+        - last_login_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        avatar_url:
+          type: string
+        role:
+          type: string
+          enum:
+            - admin
+            - user
+        status:
+          type: string
+          enum:
+            - active
+            - disabled
+        created_at:
+          type: string
+          format: date-time
+        last_login_at:
+          type: string
+          format: date-time
+    UserPage:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        next_cursor:
+          type: string
+    AdminUpdateUserRequest:
+      type: object
+      properties:
+        role:
+          type: string
+          enum:
+            - admin
+            - user
+        status:
+          type: string
+          enum:
+            - active
+            - disabled
+    AuditLog:
+      type: object
+      required:
+        - id
+        - action
+        - metadata
+        - ip
+        - created_at
+      properties:
+        id:
+          type: integer
+          format: int64
+        actor_id:
+          type: string
+          format: uuid
+        action:
+          type: string
+        target_id:
+          type: string
+          format: uuid
+        metadata:
+          type: object
+          additionalProperties: true
+        ip:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    AuditLogPage:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLog'
+        next_cursor:
+          type: string
+    PingResult:
+      type: object
+      required:
+        - message
+        - service
+        - server_time
+      properties:
+        message:
+          type: string
+        service:
+          type: string
+        server_time:
+          type: string
+          format: date-time
+  responses:
+    ProblemResponse:
+      description: Error
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
