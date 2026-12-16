@@ -18,16 +18,18 @@ import (
 )
 
 type Server struct {
-	Cfg      *config.Config
-	Repo     *repository.Repo
-	Sessions *auth.Store
-	Google   *auth.Google
-	AuthSvc  *service.Auth
-	Analysis alphamv1.AnalysisServiceClient
-	Log      *slog.Logger
-	Keys     *service.LLMKeys
-	Chat     alphamv1.ChatServiceClient
-	Streams  *chat.Registry
+	Cfg          *config.Config
+	Repo         *repository.Repo
+	Sessions     *auth.Store
+	Google       *auth.Google
+	AuthSvc      *service.Auth
+	Analysis     alphamv1.AnalysisServiceClient
+	Log          *slog.Logger
+	Keys         *service.LLMKeys
+	Chat         alphamv1.ChatServiceClient
+	Streams      *chat.Registry
+	Integrations *service.Integrations
+	Pipelines    alphamv1.PipelineServiceClient
 }
 
 var _ gen.StrictServerInterface = (*Server)(nil)

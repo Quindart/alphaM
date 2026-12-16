@@ -666,6 +666,121 @@ paths:
           $ref: '#/components/responses/ProblemResponse'
         '404':
           $ref: '#/components/responses/ProblemResponse'
+  /admin/integrations:
+    get:
+      operationId: adminListIntegrations
+      tags:
+        - admin
+      responses:
+        '200':
+          description: Providers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntegrationList'
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
+        '403':
+          $ref: '#/components/responses/ProblemResponse'
+  /admin/integrations/{id}:
+    put:
+      operationId: adminSaveIntegration
+      tags:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveIntegrationRequest'
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Integration'
+        '400':
+          $ref: '#/components/responses/ProblemResponse'
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
+        '403':
+          $ref: '#/components/responses/ProblemResponse'
+        '404':
+          $ref: '#/components/responses/ProblemResponse'
+        '503':
+          $ref: '#/components/responses/ProblemResponse'
+    patch:
+      operationId: adminPatchIntegration
+      tags:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchIntegrationRequest'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Integration'
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
+        '403':
+          $ref: '#/components/responses/ProblemResponse'
+        '404':
+          $ref: '#/components/responses/ProblemResponse'
+  /admin/integrations/{id}/test:
+    post:
+      operationId: adminTestIntegration
+      tags:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveIntegrationRequest'
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestIntegrationResult'
+        '400':
+          $ref: '#/components/responses/ProblemResponse'
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
+        '403':
+          $ref: '#/components/responses/ProblemResponse'
+        '404':
+          $ref: '#/components/responses/ProblemResponse'
+        '502':
+          $ref: '#/components/responses/ProblemResponse'
+        '503':
+          $ref: '#/components/responses/ProblemResponse'
 components:
   securitySchemes:
     cookieAuth:
@@ -1104,6 +1219,141 @@ components:
         size:
           type: integer
           format: int64
+    IntegrationField:
+      type: object
+      required:
+        - key
+        - label
+        - type
+        - required
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        type:
+          type: string
+          enum:
+            - string
+            - int
+            - url
+            - enum
+            - list
+            - secret
+            - secret_multiline
+        required:
+          type: boolean
+        help:
+          type: string
+        default: {}
+        options:
+          type: array
+          items:
+            type: string
+    Integration:
+      type: object
+      required:
+        - id
+        - label
+        - category
+        - capabilities
+        - fields
+        - config
+        - secrets
+        - enabled
+        - state
+        - health
+        - last_error
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        category:
+          type: string
+        capabilities:
+          type: array
+          items:
+            type: string
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/IntegrationField'
+        config:
+          type: object
+          additionalProperties: true
+        secrets:
+          type: object
+          description: last4 of each stored secret field
+          additionalProperties:
+            type: string
+        enabled:
+          type: boolean
+        state:
+          type: string
+          enum:
+            - disabled
+            - needs_key
+            - ready
+            - error
+        health:
+          type: string
+          enum:
+            - untested
+            - ok
+            - error
+        last_checked_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_latency_ms:
+          type: integer
+          format: int32
+          nullable: true
+        last_error:
+          type: string
+    IntegrationList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Integration'
+    SaveIntegrationRequest:
+      type: object
+      properties:
+        config:
+          type: object
+          additionalProperties: true
+        secrets:
+          type: object
+          description: 'per secret field: string = set, "" = keep, null = delete'
+          additionalProperties:
+            type: string
+            nullable: true
+        enabled:
+          type: boolean
+    PatchIntegrationRequest:
+      type: object
+      required:
+        - enabled
+      properties:
+        enabled:
+          type: boolean
+    TestIntegrationResult:
+      type: object
+      required:
+        - ok
+      properties:
+        ok:
+          type: boolean
+        latency_ms:
+          type: integer
+          format: int32
+        error:
+          type: string
   responses:
     ProblemResponse:
       description: Error

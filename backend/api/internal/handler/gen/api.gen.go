@@ -53,6 +53,32 @@ const (
 	N1     FeedbackRequestRating = 1
 )
 
+// Defines values for IntegrationHealth.
+const (
+	IntegrationHealthError    IntegrationHealth = "error"
+	IntegrationHealthOk       IntegrationHealth = "ok"
+	IntegrationHealthUntested IntegrationHealth = "untested"
+)
+
+// Defines values for IntegrationState.
+const (
+	IntegrationStateDisabled IntegrationState = "disabled"
+	IntegrationStateError    IntegrationState = "error"
+	IntegrationStateNeedsKey IntegrationState = "needs_key"
+	IntegrationStateReady    IntegrationState = "ready"
+)
+
+// Defines values for IntegrationFieldType.
+const (
+	Enum            IntegrationFieldType = "enum"
+	Int             IntegrationFieldType = "int"
+	List            IntegrationFieldType = "list"
+	Secret          IntegrationFieldType = "secret"
+	SecretMultiline IntegrationFieldType = "secret_multiline"
+	String          IntegrationFieldType = "string"
+	Url             IntegrationFieldType = "url"
+)
+
 // Defines values for LLMKeyProvider.
 const (
 	Anthropic LLMKeyProvider = "anthropic"
@@ -75,11 +101,11 @@ const (
 
 // Defines values for TestLLMKeyResultStatus.
 const (
-	TestLLMKeyResultStatusCooldown       TestLLMKeyResultStatus = "cooldown"
-	TestLLMKeyResultStatusError          TestLLMKeyResultStatus = "error"
-	TestLLMKeyResultStatusInvalid        TestLLMKeyResultStatus = "invalid"
-	TestLLMKeyResultStatusOk             TestLLMKeyResultStatus = "ok"
-	TestLLMKeyResultStatusQuotaExhausted TestLLMKeyResultStatus = "quota_exhausted"
+	Cooldown       TestLLMKeyResultStatus = "cooldown"
+	Error          TestLLMKeyResultStatus = "error"
+	Invalid        TestLLMKeyResultStatus = "invalid"
+	Ok             TestLLMKeyResultStatus = "ok"
+	QuotaExhausted TestLLMKeyResultStatus = "quota_exhausted"
 )
 
 // Defines values for UserRole.
@@ -90,8 +116,8 @@ const (
 
 // Defines values for UserStatus.
 const (
-	UserStatusActive   UserStatus = "active"
-	UserStatusDisabled UserStatus = "disabled"
+	Active   UserStatus = "active"
+	Disabled UserStatus = "disabled"
 )
 
 // AdminUpdateUserRequest defines model for AdminUpdateUserRequest.
@@ -184,6 +210,50 @@ type ForkRequest struct {
 	BeforeMessageId openapi_types.UUID `json:"before_message_id"`
 }
 
+// Integration defines model for Integration.
+type Integration struct {
+	Capabilities  []string               `json:"capabilities"`
+	Category      string                 `json:"category"`
+	Config        map[string]interface{} `json:"config"`
+	Enabled       bool                   `json:"enabled"`
+	Fields        []IntegrationField     `json:"fields"`
+	Health        IntegrationHealth      `json:"health"`
+	Id            string                 `json:"id"`
+	Label         string                 `json:"label"`
+	LastCheckedAt *time.Time             `json:"last_checked_at"`
+	LastError     string                 `json:"last_error"`
+	LastLatencyMs *int32                 `json:"last_latency_ms"`
+
+	// Secrets last4 of each stored secret field
+	Secrets map[string]string `json:"secrets"`
+	State   IntegrationState  `json:"state"`
+}
+
+// IntegrationHealth defines model for Integration.Health.
+type IntegrationHealth string
+
+// IntegrationState defines model for Integration.State.
+type IntegrationState string
+
+// IntegrationField defines model for IntegrationField.
+type IntegrationField struct {
+	Default  *interface{}         `json:"default,omitempty"`
+	Help     *string              `json:"help,omitempty"`
+	Key      string               `json:"key"`
+	Label    string               `json:"label"`
+	Options  *[]string            `json:"options,omitempty"`
+	Required bool                 `json:"required"`
+	Type     IntegrationFieldType `json:"type"`
+}
+
+// IntegrationFieldType defines model for IntegrationField.Type.
+type IntegrationFieldType string
+
+// IntegrationList defines model for IntegrationList.
+type IntegrationList struct {
+	Items []Integration `json:"items"`
+}
+
 // LLMKey defines model for LLMKey.
 type LLMKey struct {
 	CooldownUntil *time.Time         `json:"cooldown_until"`
@@ -224,6 +294,11 @@ type NewLLMKey struct {
 	Label *string `json:"label,omitempty"`
 }
 
+// PatchIntegrationRequest defines model for PatchIntegrationRequest.
+type PatchIntegrationRequest struct {
+	Enabled bool `json:"enabled"`
+}
+
 // PingResult defines model for PingResult.
 type PingResult struct {
 	Message    string    `json:"message"`
@@ -246,6 +321,15 @@ type ReorderLLMKeysRequest struct {
 	Ids []openapi_types.UUID `json:"ids"`
 }
 
+// SaveIntegrationRequest defines model for SaveIntegrationRequest.
+type SaveIntegrationRequest struct {
+	Config  *map[string]interface{} `json:"config,omitempty"`
+	Enabled *bool                   `json:"enabled,omitempty"`
+
+	// Secrets per secret field: string = set, "" = keep, null = delete
+	Secrets *map[string]*string `json:"secrets,omitempty"`
+}
+
 // SendMessageRequest defines model for SendMessageRequest.
 type SendMessageRequest struct {
 	AttachmentIds *[]openapi_types.UUID     `json:"attachment_ids,omitempty"`
@@ -255,6 +339,13 @@ type SendMessageRequest struct {
 
 // SendMessageRequestEffort defines model for SendMessageRequest.Effort.
 type SendMessageRequestEffort string
+
+// TestIntegrationResult defines model for TestIntegrationResult.
+type TestIntegrationResult struct {
+	Error     *string `json:"error,omitempty"`
+	LatencyMs *int32  `json:"latency_ms,omitempty"`
+	Ok        bool    `json:"ok"`
+}
 
 // TestLLMKeyRequest defines model for TestLLMKeyRequest.
 type TestLLMKeyRequest struct {
@@ -364,6 +455,15 @@ type ChatDemoStreamParams struct {
 	Prompt *string `form:"prompt,omitempty" json:"prompt,omitempty"`
 }
 
+// AdminPatchIntegrationJSONRequestBody defines body for AdminPatchIntegration for application/json ContentType.
+type AdminPatchIntegrationJSONRequestBody = PatchIntegrationRequest
+
+// AdminSaveIntegrationJSONRequestBody defines body for AdminSaveIntegration for application/json ContentType.
+type AdminSaveIntegrationJSONRequestBody = SaveIntegrationRequest
+
+// AdminTestIntegrationJSONRequestBody defines body for AdminTestIntegration for application/json ContentType.
+type AdminTestIntegrationJSONRequestBody = SaveIntegrationRequest
+
 // AdminCreateLLMKeysJSONRequestBody defines body for AdminCreateLLMKeys for application/json ContentType.
 type AdminCreateLLMKeysJSONRequestBody = CreateLLMKeysRequest
 
@@ -402,6 +502,18 @@ type ServerInterface interface {
 
 	// (GET /admin/audit-logs)
 	AdminListAuditLogs(c *gin.Context, params AdminListAuditLogsParams)
+
+	// (GET /admin/integrations)
+	AdminListIntegrations(c *gin.Context)
+
+	// (PATCH /admin/integrations/{id})
+	AdminPatchIntegration(c *gin.Context, id string)
+
+	// (PUT /admin/integrations/{id})
+	AdminSaveIntegration(c *gin.Context, id string)
+
+	// (POST /admin/integrations/{id}/test)
+	AdminTestIntegration(c *gin.Context, id string)
 
 	// (GET /admin/llm-keys)
 	AdminListLLMKeys(c *gin.Context)
@@ -528,6 +640,99 @@ func (siw *ServerInterfaceWrapper) AdminListAuditLogs(c *gin.Context) {
 	}
 
 	siw.Handler.AdminListAuditLogs(c, params)
+}
+
+// AdminListIntegrations operation middleware
+func (siw *ServerInterfaceWrapper) AdminListIntegrations(c *gin.Context) {
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminListIntegrations(c)
+}
+
+// AdminPatchIntegration operation middleware
+func (siw *ServerInterfaceWrapper) AdminPatchIntegration(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminPatchIntegration(c, id)
+}
+
+// AdminSaveIntegration operation middleware
+func (siw *ServerInterfaceWrapper) AdminSaveIntegration(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminSaveIntegration(c, id)
+}
+
+// AdminTestIntegration operation middleware
+func (siw *ServerInterfaceWrapper) AdminTestIntegration(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(CookieAuthScopes, []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AdminTestIntegration(c, id)
 }
 
 // AdminListLLMKeys operation middleware
@@ -1229,6 +1434,10 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	}
 
 	router.GET(options.BaseURL+"/admin/audit-logs", wrapper.AdminListAuditLogs)
+	router.GET(options.BaseURL+"/admin/integrations", wrapper.AdminListIntegrations)
+	router.PATCH(options.BaseURL+"/admin/integrations/:id", wrapper.AdminPatchIntegration)
+	router.PUT(options.BaseURL+"/admin/integrations/:id", wrapper.AdminSaveIntegration)
+	router.POST(options.BaseURL+"/admin/integrations/:id/test", wrapper.AdminTestIntegration)
 	router.GET(options.BaseURL+"/admin/llm-keys", wrapper.AdminListLLMKeys)
 	router.POST(options.BaseURL+"/admin/llm-keys", wrapper.AdminCreateLLMKeys)
 	router.PUT(options.BaseURL+"/admin/llm-keys/order", wrapper.AdminReorderLLMKeys)
@@ -1293,6 +1502,228 @@ type AdminListAuditLogs403ApplicationProblemPlusJSONResponse Problem
 func (response AdminListAuditLogs403ApplicationProblemPlusJSONResponse) VisitAdminListAuditLogsResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListIntegrationsRequestObject struct {
+}
+
+type AdminListIntegrationsResponseObject interface {
+	VisitAdminListIntegrationsResponse(w http.ResponseWriter) error
+}
+
+type AdminListIntegrations200JSONResponse IntegrationList
+
+func (response AdminListIntegrations200JSONResponse) VisitAdminListIntegrationsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListIntegrations401ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminListIntegrations401ApplicationProblemPlusJSONResponse) VisitAdminListIntegrationsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListIntegrations403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminListIntegrations403ApplicationProblemPlusJSONResponse) VisitAdminListIntegrationsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminPatchIntegrationRequestObject struct {
+	Id   string `json:"id"`
+	Body *AdminPatchIntegrationJSONRequestBody
+}
+
+type AdminPatchIntegrationResponseObject interface {
+	VisitAdminPatchIntegrationResponse(w http.ResponseWriter) error
+}
+
+type AdminPatchIntegration200JSONResponse Integration
+
+func (response AdminPatchIntegration200JSONResponse) VisitAdminPatchIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminPatchIntegration401ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminPatchIntegration401ApplicationProblemPlusJSONResponse) VisitAdminPatchIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminPatchIntegration403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminPatchIntegration403ApplicationProblemPlusJSONResponse) VisitAdminPatchIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminPatchIntegration404ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminPatchIntegration404ApplicationProblemPlusJSONResponse) VisitAdminPatchIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminSaveIntegrationRequestObject struct {
+	Id   string `json:"id"`
+	Body *AdminSaveIntegrationJSONRequestBody
+}
+
+type AdminSaveIntegrationResponseObject interface {
+	VisitAdminSaveIntegrationResponse(w http.ResponseWriter) error
+}
+
+type AdminSaveIntegration200JSONResponse Integration
+
+func (response AdminSaveIntegration200JSONResponse) VisitAdminSaveIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminSaveIntegration400ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminSaveIntegration400ApplicationProblemPlusJSONResponse) VisitAdminSaveIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminSaveIntegration401ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminSaveIntegration401ApplicationProblemPlusJSONResponse) VisitAdminSaveIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminSaveIntegration403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminSaveIntegration403ApplicationProblemPlusJSONResponse) VisitAdminSaveIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminSaveIntegration404ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminSaveIntegration404ApplicationProblemPlusJSONResponse) VisitAdminSaveIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminSaveIntegration503ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminSaveIntegration503ApplicationProblemPlusJSONResponse) VisitAdminSaveIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestIntegrationRequestObject struct {
+	Id   string `json:"id"`
+	Body *AdminTestIntegrationJSONRequestBody
+}
+
+type AdminTestIntegrationResponseObject interface {
+	VisitAdminTestIntegrationResponse(w http.ResponseWriter) error
+}
+
+type AdminTestIntegration200JSONResponse TestIntegrationResult
+
+func (response AdminTestIntegration200JSONResponse) VisitAdminTestIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestIntegration400ApplicationProblemPlusJSONResponse struct {
+	ProblemResponseApplicationProblemPlusJSONResponse
+}
+
+func (response AdminTestIntegration400ApplicationProblemPlusJSONResponse) VisitAdminTestIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestIntegration401ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminTestIntegration401ApplicationProblemPlusJSONResponse) VisitAdminTestIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestIntegration403ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminTestIntegration403ApplicationProblemPlusJSONResponse) VisitAdminTestIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestIntegration404ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminTestIntegration404ApplicationProblemPlusJSONResponse) VisitAdminTestIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestIntegration502ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminTestIntegration502ApplicationProblemPlusJSONResponse) VisitAdminTestIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminTestIntegration503ApplicationProblemPlusJSONResponse Problem
+
+func (response AdminTestIntegration503ApplicationProblemPlusJSONResponse) VisitAdminTestIntegrationResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
 
 	return json.NewEncoder(w).Encode(response)
 }
@@ -2519,6 +2950,18 @@ type StrictServerInterface interface {
 	// (GET /admin/audit-logs)
 	AdminListAuditLogs(ctx context.Context, request AdminListAuditLogsRequestObject) (AdminListAuditLogsResponseObject, error)
 
+	// (GET /admin/integrations)
+	AdminListIntegrations(ctx context.Context, request AdminListIntegrationsRequestObject) (AdminListIntegrationsResponseObject, error)
+
+	// (PATCH /admin/integrations/{id})
+	AdminPatchIntegration(ctx context.Context, request AdminPatchIntegrationRequestObject) (AdminPatchIntegrationResponseObject, error)
+
+	// (PUT /admin/integrations/{id})
+	AdminSaveIntegration(ctx context.Context, request AdminSaveIntegrationRequestObject) (AdminSaveIntegrationResponseObject, error)
+
+	// (POST /admin/integrations/{id}/test)
+	AdminTestIntegration(ctx context.Context, request AdminTestIntegrationRequestObject) (AdminTestIntegrationResponseObject, error)
+
 	// (GET /admin/llm-keys)
 	AdminListLLMKeys(ctx context.Context, request AdminListLLMKeysRequestObject) (AdminListLLMKeysResponseObject, error)
 
@@ -2633,6 +3076,136 @@ func (sh *strictHandler) AdminListAuditLogs(ctx *gin.Context, params AdminListAu
 		ctx.Status(http.StatusInternalServerError)
 	} else if validResponse, ok := response.(AdminListAuditLogsResponseObject); ok {
 		if err := validResponse.VisitAdminListAuditLogsResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminListIntegrations operation middleware
+func (sh *strictHandler) AdminListIntegrations(ctx *gin.Context) {
+	var request AdminListIntegrationsRequestObject
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminListIntegrations(ctx, request.(AdminListIntegrationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminListIntegrations")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminListIntegrationsResponseObject); ok {
+		if err := validResponse.VisitAdminListIntegrationsResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminPatchIntegration operation middleware
+func (sh *strictHandler) AdminPatchIntegration(ctx *gin.Context, id string) {
+	var request AdminPatchIntegrationRequestObject
+
+	request.Id = id
+
+	var body AdminPatchIntegrationJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminPatchIntegration(ctx, request.(AdminPatchIntegrationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminPatchIntegration")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminPatchIntegrationResponseObject); ok {
+		if err := validResponse.VisitAdminPatchIntegrationResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminSaveIntegration operation middleware
+func (sh *strictHandler) AdminSaveIntegration(ctx *gin.Context, id string) {
+	var request AdminSaveIntegrationRequestObject
+
+	request.Id = id
+
+	var body AdminSaveIntegrationJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminSaveIntegration(ctx, request.(AdminSaveIntegrationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminSaveIntegration")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminSaveIntegrationResponseObject); ok {
+		if err := validResponse.VisitAdminSaveIntegrationResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminTestIntegration operation middleware
+func (sh *strictHandler) AdminTestIntegration(ctx *gin.Context, id string) {
+	var request AdminTestIntegrationRequestObject
+
+	request.Id = id
+
+	var body AdminTestIntegrationJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminTestIntegration(ctx, request.(AdminTestIntegrationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminTestIntegration")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(AdminTestIntegrationResponseObject); ok {
+		if err := validResponse.VisitAdminTestIntegrationResponse(ctx.Writer); err != nil {
 			ctx.Error(err)
 		}
 	} else if response != nil {
@@ -3440,50 +4013,57 @@ func (sh *strictHandler) SystemPingAnalysis(ctx *gin.Context) {
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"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",
-	"RjTlo4cJWV4v/xcAAP//+0XIayZNAAA=",
+	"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",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file

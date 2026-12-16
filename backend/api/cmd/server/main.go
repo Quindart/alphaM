@@ -86,6 +86,7 @@ func main() {
 		Analysis: analysis, Cfg: cfg, Repo: repo, Sessions: store, Google: auth.NewGoogle(oc, verifier, rdb),
 		AuthSvc: &service.Auth{Repo: repo, Sessions: store, AdminEmails: cfg.AdminEmails}, Log: lg,
 		Keys: keys, Chat: alphamv1.NewChatServiceClient(conn), Streams: chat.NewRegistry(),
+		Integrations: integ, Pipelines: alphamv1.NewPipelineServiceClient(conn),
 	}
 	httpSrv := &http.Server{Addr: cfg.HTTPAddr, Handler: handler.NewRouter(srv),
 		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 120 * time.Second}

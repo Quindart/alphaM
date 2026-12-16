@@ -94,3 +94,16 @@ func (r noContentResp) write(w http.ResponseWriter) error {
 }
 func (r noContentResp) VisitAuthLogoutResponse(w http.ResponseWriter) error    { return r.write(w) }
 func (r noContentResp) VisitAuthLogoutAllResponse(w http.ResponseWriter) error { return r.write(w) }
+
+func (r problemResp) VisitAdminListIntegrationsResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
+func (r problemResp) VisitAdminSaveIntegrationResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
+func (r problemResp) VisitAdminPatchIntegrationResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
+func (r problemResp) VisitAdminTestIntegrationResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
