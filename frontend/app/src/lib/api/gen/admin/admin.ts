@@ -33,7 +33,14 @@ import type {
   AdminListUsersParams,
   AdminUpdateUserRequest,
   AuditLogPage,
+  CreateLLMKeysRequest,
+  LLMKey,
+  LLMKeyList,
   ProblemResponseResponse,
+  ReorderLLMKeysRequest,
+  TestLLMKeyRequest,
+  TestLLMKeyResult,
+  UpdateLLMKeyRequest,
   User,
   UserPage
 } from '../model';
@@ -490,3 +497,433 @@ export function useAdminListAuditLogs<TData = Awaited<ReturnType<typeof adminLis
 
 
 
+export const getAdminListLLMKeysUrl = () => {
+
+
+
+
+  return `/api/v1/admin/llm-keys`
+}
+
+export const adminListLLMKeys = async ( options?: Parameters<typeof customFetch>[1]): Promise<LLMKeyList> => {
+
+  return customFetch<LLMKeyList>(getAdminListLLMKeysUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminListLLMKeysQueryKey = () => {
+    const queryKey = [
+    `/api/v1/admin/llm-keys`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof adminListLLMKeys>>, ProblemResponseResponse>;
+    }
+
+
+export const getAdminListLLMKeysQueryOptions = <TData = Awaited<ReturnType<typeof adminListLLMKeys>>, TError = ProblemResponseResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListLLMKeys>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminListLLMKeysQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminListLLMKeys>>> = ({ signal }) => adminListLLMKeys({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminListLLMKeys>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListLLMKeys>>, TError> }
+}
+
+export type AdminListLLMKeysQueryResult = NonNullable<Awaited<ReturnType<typeof adminListLLMKeys>>>
+export type AdminListLLMKeysQueryError = ProblemResponseResponse
+
+
+export function useAdminListLLMKeys<TData = Awaited<ReturnType<typeof adminListLLMKeys>>, TError = ProblemResponseResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListLLMKeys>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminListLLMKeys>>,
+          TError,
+          Awaited<ReturnType<typeof adminListLLMKeys>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListLLMKeys>>, TError> }
+export function useAdminListLLMKeys<TData = Awaited<ReturnType<typeof adminListLLMKeys>>, TError = ProblemResponseResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListLLMKeys>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof adminListLLMKeys>>,
+          TError,
+          Awaited<ReturnType<typeof adminListLLMKeys>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListLLMKeys>>, TError> }
+export function useAdminListLLMKeys<TData = Awaited<ReturnType<typeof adminListLLMKeys>>, TError = ProblemResponseResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListLLMKeys>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListLLMKeys>>, TError> }
+export function useAdminListLLMKeys<TData = Awaited<ReturnType<typeof adminListLLMKeys>>, TError = ProblemResponseResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof adminListLLMKeys>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListLLMKeys>>, TError> } {
+
+  const queryOptions = getAdminListLLMKeysQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof adminListLLMKeys>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getAdminCreateLLMKeysUrl = () => {
+
+
+
+
+  return `/api/v1/admin/llm-keys`
+}
+
+export const adminCreateLLMKeys = async (createLLMKeysRequest: CreateLLMKeysRequest, options?: Parameters<typeof customFetch>[1]): Promise<LLMKeyList> => {
+
+  return customFetch<LLMKeyList>(getAdminCreateLLMKeysUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createLLMKeysRequest)
+  }
+);}
+
+
+
+
+
+export const getAdminCreateLLMKeysMutationKey = () => ['adminCreateLLMKeys'] as const;
+
+export const getAdminCreateLLMKeysMutationOptions = <TError = ProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminCreateLLMKeys>>, TError,AdminCreateLLMKeysMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminCreateLLMKeys>>, TError,AdminCreateLLMKeysMutationVariables, TContext> => {
+
+const mutationKey = getAdminCreateLLMKeysMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminCreateLLMKeys>>, AdminCreateLLMKeysMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminCreateLLMKeys(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminCreateLLMKeysMutationResult = NonNullable<Awaited<ReturnType<typeof adminCreateLLMKeys>>>
+    export type AdminCreateLLMKeysMutationBody = CreateLLMKeysRequest
+    export type AdminCreateLLMKeysMutationError = ProblemResponseResponse
+    export type AdminCreateLLMKeysMutationVariables = {data: CreateLLMKeysRequest}
+
+    export const useAdminCreateLLMKeys = <TError = ProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminCreateLLMKeys>>, TError,AdminCreateLLMKeysMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminCreateLLMKeys>>,
+        TError,
+        AdminCreateLLMKeysMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminCreateLLMKeysMutationOptions(options), queryClient);
+    }
+    export const getAdminReorderLLMKeysUrl = () => {
+
+
+
+
+  return `/api/v1/admin/llm-keys/order`
+}
+
+export const adminReorderLLMKeys = async (reorderLLMKeysRequest: ReorderLLMKeysRequest, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getAdminReorderLLMKeysUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reorderLLMKeysRequest)
+  }
+);}
+
+
+
+
+
+export const getAdminReorderLLMKeysMutationKey = () => ['adminReorderLLMKeys'] as const;
+
+export const getAdminReorderLLMKeysMutationOptions = <TError = ProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminReorderLLMKeys>>, TError,AdminReorderLLMKeysMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminReorderLLMKeys>>, TError,AdminReorderLLMKeysMutationVariables, TContext> => {
+
+const mutationKey = getAdminReorderLLMKeysMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminReorderLLMKeys>>, AdminReorderLLMKeysMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminReorderLLMKeys(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminReorderLLMKeysMutationResult = NonNullable<Awaited<ReturnType<typeof adminReorderLLMKeys>>>
+    export type AdminReorderLLMKeysMutationBody = ReorderLLMKeysRequest
+    export type AdminReorderLLMKeysMutationError = ProblemResponseResponse
+    export type AdminReorderLLMKeysMutationVariables = {data: ReorderLLMKeysRequest}
+
+    export const useAdminReorderLLMKeys = <TError = ProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminReorderLLMKeys>>, TError,AdminReorderLLMKeysMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminReorderLLMKeys>>,
+        TError,
+        AdminReorderLLMKeysMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminReorderLLMKeysMutationOptions(options), queryClient);
+    }
+    export const getAdminTestLLMKeyUrl = () => {
+
+
+
+
+  return `/api/v1/admin/llm-keys/test`
+}
+
+export const adminTestLLMKey = async (testLLMKeyRequest: TestLLMKeyRequest, options?: Parameters<typeof customFetch>[1]): Promise<TestLLMKeyResult> => {
+
+  return customFetch<TestLLMKeyResult>(getAdminTestLLMKeyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(testLLMKeyRequest)
+  }
+);}
+
+
+
+
+
+export const getAdminTestLLMKeyMutationKey = () => ['adminTestLLMKey'] as const;
+
+export const getAdminTestLLMKeyMutationOptions = <TError = ProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminTestLLMKey>>, TError,AdminTestLLMKeyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminTestLLMKey>>, TError,AdminTestLLMKeyMutationVariables, TContext> => {
+
+const mutationKey = getAdminTestLLMKeyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminTestLLMKey>>, AdminTestLLMKeyMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminTestLLMKey(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminTestLLMKeyMutationResult = NonNullable<Awaited<ReturnType<typeof adminTestLLMKey>>>
+    export type AdminTestLLMKeyMutationBody = TestLLMKeyRequest
+    export type AdminTestLLMKeyMutationError = ProblemResponseResponse
+    export type AdminTestLLMKeyMutationVariables = {data: TestLLMKeyRequest}
+
+    export const useAdminTestLLMKey = <TError = ProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminTestLLMKey>>, TError,AdminTestLLMKeyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminTestLLMKey>>,
+        TError,
+        AdminTestLLMKeyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminTestLLMKeyMutationOptions(options), queryClient);
+    }
+    export const getAdminUpdateLLMKeyUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/admin/llm-keys/${id}`
+}
+
+export const adminUpdateLLMKey = async (id: string,
+    updateLLMKeyRequest: UpdateLLMKeyRequest, options?: Parameters<typeof customFetch>[1]): Promise<LLMKey> => {
+
+  return customFetch<LLMKey>(getAdminUpdateLLMKeyUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateLLMKeyRequest)
+  }
+);}
+
+
+
+
+
+export const getAdminUpdateLLMKeyMutationKey = () => ['adminUpdateLLMKey'] as const;
+
+export const getAdminUpdateLLMKeyMutationOptions = <TError = ProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateLLMKey>>, TError,AdminUpdateLLMKeyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminUpdateLLMKey>>, TError,AdminUpdateLLMKeyMutationVariables, TContext> => {
+
+const mutationKey = getAdminUpdateLLMKeyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminUpdateLLMKey>>, AdminUpdateLLMKeyMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  adminUpdateLLMKey(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminUpdateLLMKeyMutationResult = NonNullable<Awaited<ReturnType<typeof adminUpdateLLMKey>>>
+    export type AdminUpdateLLMKeyMutationBody = UpdateLLMKeyRequest
+    export type AdminUpdateLLMKeyMutationError = ProblemResponseResponse
+    export type AdminUpdateLLMKeyMutationVariables = {id: string;data: UpdateLLMKeyRequest}
+
+    export const useAdminUpdateLLMKey = <TError = ProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateLLMKey>>, TError,AdminUpdateLLMKeyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminUpdateLLMKey>>,
+        TError,
+        AdminUpdateLLMKeyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminUpdateLLMKeyMutationOptions(options), queryClient);
+    }
+    export const getAdminDeleteLLMKeyUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/admin/llm-keys/${id}`
+}
+
+export const adminDeleteLLMKey = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getAdminDeleteLLMKeyUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminDeleteLLMKeyMutationKey = () => ['adminDeleteLLMKey'] as const;
+
+export const getAdminDeleteLLMKeyMutationOptions = <TError = ProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteLLMKey>>, TError,AdminDeleteLLMKeyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminDeleteLLMKey>>, TError,AdminDeleteLLMKeyMutationVariables, TContext> => {
+
+const mutationKey = getAdminDeleteLLMKeyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminDeleteLLMKey>>, AdminDeleteLLMKeyMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  adminDeleteLLMKey(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminDeleteLLMKeyMutationResult = NonNullable<Awaited<ReturnType<typeof adminDeleteLLMKey>>>
+
+    export type AdminDeleteLLMKeyMutationError = ProblemResponseResponse
+    export type AdminDeleteLLMKeyMutationVariables = {id: string}
+
+    export const useAdminDeleteLLMKey = <TError = ProblemResponseResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminDeleteLLMKey>>, TError,AdminDeleteLLMKeyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminDeleteLLMKey>>,
+        TError,
+        AdminDeleteLLMKeyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAdminDeleteLLMKeyMutationOptions(options), queryClient);
+    }

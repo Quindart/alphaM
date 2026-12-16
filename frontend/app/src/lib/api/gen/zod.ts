@@ -127,3 +127,313 @@ export const ChatDemoStreamQueryParams = zod.object({
 })
 
 export const ChatDemoStreamResponse = zod.unknown()
+
+
+export const AdminListLLMKeysResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "provider": zod.enum(['anthropic']),
+  "label": zod.string(),
+  "last4": zod.string(),
+  "priority": zod.int(),
+  "enabled": zod.boolean(),
+  "status": zod.enum(['untested', 'ok', 'cooldown', 'quota_exhausted', 'invalid']),
+  "cooldown_until": zod.iso.datetime({"offset":true}).nullish(),
+  "last_used_at": zod.iso.datetime({"offset":true}).nullish(),
+  "last_error": zod.string(),
+  "requests_today": zod.int(),
+  "tokens_today": zod.int(),
+  "created_at": zod.iso.datetime({"offset":true})
+}))
+})
+
+
+export const adminCreateLLMKeysBodyKeysItemLabelMax = 60;
+
+export const adminCreateLLMKeysBodyKeysItemKeyMin = 20;
+export const adminCreateLLMKeysBodyKeysItemKeyMax = 300;
+
+export const adminCreateLLMKeysBodyKeysMin = 1;
+export const adminCreateLLMKeysBodyKeysMax = 20;
+
+
+
+export const AdminCreateLLMKeysBody = zod.object({
+  "keys": zod.array(zod.object({
+  "label": zod.string().max(adminCreateLLMKeysBodyKeysItemLabelMax).optional(),
+  "key": zod.string().min(adminCreateLLMKeysBodyKeysItemKeyMin).max(adminCreateLLMKeysBodyKeysItemKeyMax)
+})).min(adminCreateLLMKeysBodyKeysMin).max(adminCreateLLMKeysBodyKeysMax)
+})
+
+export const AdminCreateLLMKeysResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "provider": zod.enum(['anthropic']),
+  "label": zod.string(),
+  "last4": zod.string(),
+  "priority": zod.int(),
+  "enabled": zod.boolean(),
+  "status": zod.enum(['untested', 'ok', 'cooldown', 'quota_exhausted', 'invalid']),
+  "cooldown_until": zod.iso.datetime({"offset":true}).nullish(),
+  "last_used_at": zod.iso.datetime({"offset":true}).nullish(),
+  "last_error": zod.string(),
+  "requests_today": zod.int(),
+  "tokens_today": zod.int(),
+  "created_at": zod.iso.datetime({"offset":true})
+}))
+})
+
+
+export const AdminReorderLLMKeysBody = zod.object({
+  "ids": zod.array(zod.uuid())
+})
+
+export const AdminReorderLLMKeysResponse = zod.void()
+
+
+export const adminTestLLMKeyBodyKeyMax = 300;
+
+
+
+export const AdminTestLLMKeyBody = zod.object({
+  "id": zod.uuid().optional(),
+  "key": zod.string().max(adminTestLLMKeyBodyKeyMax).optional()
+})
+
+export const AdminTestLLMKeyResponse = zod.object({
+  "ok": zod.boolean(),
+  "status": zod.enum(['ok', 'invalid', 'quota_exhausted', 'cooldown', 'error']),
+  "error": zod.string().optional()
+})
+
+
+export const AdminUpdateLLMKeyParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const adminUpdateLLMKeyBodyLabelMin = 1;
+export const adminUpdateLLMKeyBodyLabelMax = 60;
+
+
+
+export const AdminUpdateLLMKeyBody = zod.object({
+  "label": zod.string().min(adminUpdateLLMKeyBodyLabelMin).max(adminUpdateLLMKeyBodyLabelMax).optional(),
+  "enabled": zod.boolean().optional()
+})
+
+export const AdminUpdateLLMKeyResponse = zod.object({
+  "id": zod.uuid(),
+  "provider": zod.enum(['anthropic']),
+  "label": zod.string(),
+  "last4": zod.string(),
+  "priority": zod.int(),
+  "enabled": zod.boolean(),
+  "status": zod.enum(['untested', 'ok', 'cooldown', 'quota_exhausted', 'invalid']),
+  "cooldown_until": zod.iso.datetime({"offset":true}).nullish(),
+  "last_used_at": zod.iso.datetime({"offset":true}).nullish(),
+  "last_error": zod.string(),
+  "requests_today": zod.int(),
+  "tokens_today": zod.int(),
+  "created_at": zod.iso.datetime({"offset":true})
+})
+
+
+export const AdminDeleteLLMKeyParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const AdminDeleteLLMKeyResponse = zod.void()
+
+
+export const chatListConversationsQueryLimitDefault = 50;
+export const chatListConversationsQueryLimitMin = 1;
+export const chatListConversationsQueryLimitMax = 100;
+
+export const chatListConversationsQueryQMax = 100;
+
+
+
+export const ChatListConversationsQueryParams = zod.object({
+  "cursor": zod.string().optional(),
+  "limit": zod.int().min(chatListConversationsQueryLimitMin).max(chatListConversationsQueryLimitMax).default(chatListConversationsQueryLimitDefault),
+  "archived": zod.boolean().optional(),
+  "q": zod.string().max(chatListConversationsQueryQMax).optional()
+})
+
+export const ChatListConversationsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "title": zod.string(),
+  "archived": zod.boolean(),
+  "created_at": zod.iso.datetime({"offset":true}),
+  "updated_at": zod.iso.datetime({"offset":true})
+})),
+  "next_cursor": zod.string().optional()
+})
+
+
+export const chatCreateConversationBodyTitleMax = 120;
+
+
+
+export const ChatCreateConversationBody = zod.object({
+  "title": zod.string().max(chatCreateConversationBodyTitleMax).optional()
+})
+
+export const ChatCreateConversationResponse = zod.object({
+  "id": zod.uuid(),
+  "title": zod.string(),
+  "archived": zod.boolean(),
+  "created_at": zod.iso.datetime({"offset":true}),
+  "updated_at": zod.iso.datetime({"offset":true})
+})
+
+
+export const ChatGetConversationParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const ChatGetConversationResponse = zod.object({
+  "id": zod.uuid(),
+  "title": zod.string(),
+  "archived": zod.boolean(),
+  "created_at": zod.iso.datetime({"offset":true}),
+  "updated_at": zod.iso.datetime({"offset":true})
+})
+
+
+export const ChatUpdateConversationParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const chatUpdateConversationBodyTitleMin = 1;
+export const chatUpdateConversationBodyTitleMax = 120;
+
+
+
+export const ChatUpdateConversationBody = zod.object({
+  "title": zod.string().min(chatUpdateConversationBodyTitleMin).max(chatUpdateConversationBodyTitleMax).optional(),
+  "archived": zod.boolean().optional()
+})
+
+export const ChatUpdateConversationResponse = zod.object({
+  "id": zod.uuid(),
+  "title": zod.string(),
+  "archived": zod.boolean(),
+  "created_at": zod.iso.datetime({"offset":true}),
+  "updated_at": zod.iso.datetime({"offset":true})
+})
+
+
+export const ChatDeleteConversationParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const ChatDeleteConversationResponse = zod.void()
+
+
+export const ChatListMessagesParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const chatListMessagesQueryLimitDefault = 50;
+export const chatListMessagesQueryLimitMin = 1;
+export const chatListMessagesQueryLimitMax = 100;
+
+
+
+export const ChatListMessagesQueryParams = zod.object({
+  "cursor": zod.string().optional(),
+  "limit": zod.int().min(chatListMessagesQueryLimitMin).max(chatListMessagesQueryLimitMax).default(chatListMessagesQueryLimitDefault)
+})
+
+export const ChatListMessagesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.uuid(),
+  "seq": zod.int(),
+  "role": zod.enum(['user', 'assistant']),
+  "parts": zod.array(zod.record(zod.string(), zod.unknown())),
+  "model": zod.string(),
+  "interrupted": zod.boolean(),
+  "created_at": zod.iso.datetime({"offset":true})
+})),
+  "next_cursor": zod.string().optional()
+})
+
+
+export const ChatSendMessageParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const chatSendMessageBodyTextMax = 8000;
+
+export const chatSendMessageBodyAttachmentIdsMax = 5;
+
+
+
+export const ChatSendMessageBody = zod.object({
+  "text": zod.string().max(chatSendMessageBodyTextMax),
+  "attachment_ids": zod.array(zod.uuid()).max(chatSendMessageBodyAttachmentIdsMax).optional(),
+  "effort": zod.enum(['low', 'medium']).optional()
+})
+
+export const ChatSendMessageResponse = zod.unknown()
+
+
+export const ChatCancelParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const ChatCancelResponse = zod.void()
+
+
+export const ChatForkConversationParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const ChatForkConversationBody = zod.object({
+  "before_message_id": zod.uuid()
+})
+
+export const ChatForkConversationResponse = zod.object({
+  "id": zod.uuid(),
+  "title": zod.string(),
+  "archived": zod.boolean(),
+  "created_at": zod.iso.datetime({"offset":true}),
+  "updated_at": zod.iso.datetime({"offset":true})
+})
+
+
+export const ChatMessageFeedbackParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const chatMessageFeedbackBodyCommentMax = 1000;
+
+
+
+export const ChatMessageFeedbackBody = zod.object({
+  "rating": zod.union([zod.literal(-1),zod.literal(1)]),
+  "comment": zod.string().max(chatMessageFeedbackBodyCommentMax).optional()
+})
+
+export const ChatMessageFeedbackResponse = zod.void()
+
+
+export const ChatUploadAttachmentBody = zod.object({
+  "file": zod.instanceof(Blob)
+})
+
+export const ChatUploadAttachmentResponse = zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "mime": zod.string(),
+  "size": zod.int()
+})
+
+
+export const ChatGetAttachmentParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const ChatGetAttachmentResponse = zod.unknown()
