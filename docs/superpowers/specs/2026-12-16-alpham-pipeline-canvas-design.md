@@ -3,8 +3,8 @@
 - **Ngày:** 2026-12-16
 - **Trạng thái:** Đã duyệt thiết kế, chờ review spec
 - **Phụ thuộc:** #1 Nền tảng, chat-1 (backend chat), chat UI; dùng lại registry provider của #3
-- **Phạm vi:** canvas kéo thả cho admin dựng pipeline dữ liệu (nguồn → xử lý → Claude → đầu ra), engine chạy pipeline, pipeline thành công cụ của Claude trong chat, adapter vnstock / RSS / SSI FastConnect / DNSE LightSpeed
-- **Không thuộc phạm vi:** user thường tạo pipeline; chạy theo lịch; vòng lặp / nhánh điều kiện; bảng điện realtime; đặt lệnh
+- **Phạm vi:** canvas kéo thả cho admin dựng pipeline dữ liệu (nguồn → xử lý → Claude → đầu ra), engine chạy pipeline, pipeline thành công cụ của Claude trong chat, cấu hình key động cho từng nguồn (modal theo schema), adapter vnstock / RSS / SSI FastConnect / DNSE LightSpeed
+- **Không thuộc phạm vi:** user thường tạo pipeline; chạy theo lịch; vòng lặp / nhánh điều kiện; bảng điện realtime; đặt lệnh; nhiều bộ key xoay vòng cho cùng một nguồn
 
 ## 1. Bối cảnh
 
@@ -21,6 +21,7 @@ AI chat hiện chỉ có `calculator`, `show_chart`, `show_table`; không có c�
 | Engine | Tự viết trong Python (`analysis`), DAG, không vòng lặp |
 | Nguồn v1 | vnstock, RSS (chạy thật); SSI FastConnect, DNSE LightSpeed (adapter theo tài liệu, test bằng fixture, bật khi có key — hiện chưa có tài khoản) |
 | Phong cách | Đơn sắc theo design system #2; kiểu dữ liệu phân biệt bằng **hình ổ cắm** + nhãn, không bằng màu |
+| Key nguồn | Cấu hình **động** qua UI (không qua `.env`, không restart); mỗi nguồn một **modal riêng** sinh từ `config_schema()` của adapter; **một bộ key mỗi nguồn** cho cả hệ thống |
 
 ## 3. Nguồn dữ liệu (nghiên cứu 2026-12-16)
 
@@ -94,7 +95,7 @@ Node nguồn có cấu hình **nguồn dự phòng** tùy chọn (ví dụ `ssi_
 - `graph`: `{ "nodes": [{ "id", "type", "config", "position": {x, y} }], "edges": [{ "id", "from": {node, port}, "to": {node, port} }] }`.
 - Lưu dùng optimistic lock theo `version` (409 khi lệch). Mọi thay đổi ghi `audit_logs`.
 - Go kiểm tra graph khi lưu (kiểu ở hai đầu dây, DAG, giới hạn). Danh mục node và kiểu cổng là một file JSON dùng chung (`proto/pipeline/nodes.json`), sinh hằng cho Go, Python, TS — một nguồn sự thật.
-- Secret của SSI / DNSE: bảng `integration_providers` / `integration_secrets` theo spec #3 §3.2 (AES-256-GCM, `INTEGRATIONS_MASTER_KEY`), tạo ở P4.
+- Cấu hình và secret của nguồn: bảng `integration_providers` / `integration_secrets` theo spec #3 §3.2 (AES-256-GCM, `INTEGRATIONS_MASTER_KEY`), tạo ở P1 — chi tiết ở §9a.
 
 ## 6. Engine (Python `analysis`, `app/pipeline/`)
 
@@ -133,6 +134,10 @@ app/providers/  # adapter theo protocol MarketDataProvider của spec #3
 | POST | `/api/v1/admin/pipelines/runs/{run_id}/cancel` | dừng |
 | GET | `/api/v1/admin/pipelines/{id}/runs` | lịch sử chạy |
 | GET | `/api/v1/admin/pipeline-node-types` | danh mục node + trạng thái nguồn |
+| GET | `/api/v1/admin/integrations` | mọi nguồn: schema, config không bí mật, `last4` của secret, trạng thái, lần kiểm tra cuối |
+| PUT | `/api/v1/admin/integrations/{id}` | lưu config + secret (secret trống = giữ nguyên) |
+| PATCH | `/api/v1/admin/integrations/{id}` | bật/tắt nguồn |
+| POST | `/api/v1/admin/integrations/{id}/test` | kiểm tra kết nối bằng config nháp (chưa lưu) |
 
 Mọi route yêu cầu role admin. Lỗi trả theo problem+json hiện có.
 
@@ -154,7 +159,16 @@ Mọi route yêu cầu role admin. Lỗi trả theo problem+json hiện có.
 - **Khi chạy:** chấm chạy dọc dây theo hướng dữ liệu; node xong `✓ 0.8s`; node lỗi viền đậm `⚠`; node bị bỏ qua mờ đi.
 - Hoàn tác / làm lại (Ctrl+Z / Ctrl+Shift+Z), chọn nhiều, copy/paste, tự căn bố cục; cảnh báo khi rời trang chưa lưu.
 - Dialog "Chạy" hỏi giá trị cho các node `param` (điền sẵn mặc định).
-- Trang cấu hình nguồn (key SSI / DNSE) nằm ở P4; trước đó node nguồn `◌` mở thông báo "chưa hỗ trợ cấu hình".
+- Bấm node nguồn (nhất là node `◌ cần key`) mở modal cấu hình của nguồn đó (§9a).
+
+## 9a. Cấu hình key động cho từng nguồn
+
+- **Schema:** mỗi adapter khai báo `config_schema()` (spec #3 §3.1): danh sách trường `{key, label, type, required, help, default}`; `type` ∈ `string`, `int`, `url`, `enum`, `list`, `secret`, `secret_multiline`. Python đăng ký schema với Go qua `RegisterProviders` khi khởi động; nguồn mới chỉ cần adapter là có modal, không sửa FE.
+- **Schema v1:** SSI FastConnect `consumer_id` (secret), `consumer_secret` (secret), `private_key` (secret_multiline), `api_url` (url); DNSE `api_key` (secret), `api_secret` (secret), `account` (string) — xác minh lại theo tài liệu DNSE hiện hành; vnstock `source` (enum KBS/VCI), `rate_limit_per_s` (int); RSS `feeds` (list url).
+- **Modal** (`features/integrations/ProviderConfigModal.tsx`, một component, form sinh từ schema): công tắc bật/tắt; field `secret` là ô mật khẩu, đã lưu thì hiện `••••1234` (last4), để trống = giữ nguyên, có nút "Xóa"; `secret_multiline` là ô dán; field khác có kiểm tra định dạng; nút **Kiểm tra kết nối** (dùng giá trị đang nhập, gọi `TestProvider` → `health()`, hiện ✓ + độ trễ hoặc lỗi cụ thể); nút **Lưu**; trạng thái lần kiểm tra cuối.
+- **Mở từ:** node nguồn trên canvas; tab **Nguồn dữ liệu** (`/app/admin/integrations`) liệt kê mọi nguồn với trạng thái `ready` / `needs_key` / `disabled` / `error`.
+- **Áp dụng ngay:** lưu → Go mã hóa secret, ghi `audit_logs` (không ghi giá trị), phát Redis `integrations:changed {provider}` → Python `GetProviderConfig` → `configure()` → đóng client cũ êm; canvas cập nhật `◌` → `✓` khi tải lại danh mục node.
+- **An toàn:** secret không bao giờ trả về FE (chỉ `last4`), không ghi log; Python giữ trong bộ nhớ; `GetProviderConfig` chỉ qua gRPC nội bộ có `INTERNAL_GRPC_TOKEN`.
 
 ## 10. Xử lý lỗi
 
@@ -164,6 +178,8 @@ Mọi route yêu cầu role admin. Lỗi trả theo problem+json hiện có.
 | Node lỗi | Node phụ thuộc `skipped`; nhánh khác chạy tiếp; run `partial` |
 | Nguồn lỗi / timeout | Dùng nguồn dự phòng nếu có; không thì lỗi node; cache cũ → `stale: true` + `as_of` |
 | Nguồn chưa có key | Không chạy được; lỗi rõ "nguồn chưa cấu hình" |
+| Key sai / hết hạn | `health()` hoặc lần gọi trả 401/403 → nguồn `error` kèm lý do; modal hiện lỗi; node hiện `⚠` |
+| Sai `INTEGRATIONS_MASTER_KEY` | Không giải mã được → nguồn `error` "không đọc được secret", không trả dữ liệu rác |
 | Quá giới hạn dòng | Cắt + ghi chú trong kết quả |
 | Hủy | Node đang chạy nhận tín hiệu dừng; run `cancelled` |
 | Pipeline lỗi trong chat | `is_error` cho Claude; Claude báo không lấy được dữ liệu, không bịa |
@@ -173,7 +189,8 @@ Mọi route yêu cầu role admin. Lỗi trả theo problem+json hiện có.
 - **Engine:** topological sort, phát hiện vòng, kiểm tra kiểu, chạy song song theo tầng, node lỗi → `skipped` / `partial`, timeout, hủy, giới hạn dòng.
 - **Node xử lý:** chỉ báo (so với giá trị tính tay), filter / sort / join / compute.
 - **Adapter:** vnstock và RSS bằng fixture ghi sẵn; SSI và DNSE bằng fixture dựng theo tài liệu. Không gọi mạng trong CI.
-- **Go:** validate graph, optimistic lock, quyền admin, SSE chạy.
+- **Go:** validate graph, optimistic lock, quyền admin, SSE chạy; integrations: mã hóa / giải mã, secret trống = giữ nguyên, API không bao giờ trả secret.
+- **Modal:** form sinh đúng từ schema mẫu; secret hiện last4; Kiểm tra kết nối gửi config nháp.
 - **Chat:** tool sinh đúng schema từ node `param`; kết quả thành block; lỗi thành `is_error`.
 - **FE:** quy tắc tương thích cổng, lưu / tải graph, undo; e2e: kéo node → nối dây → Chạy → thấy bảng kết quả.
 
@@ -181,10 +198,10 @@ Mọi route yêu cầu role admin. Lỗi trả theo problem+json hiện có.
 
 | Plan | Nội dung | Xong thì có |
 |---|---|---|
-| **P1** | Danh mục node dùng chung, engine, adapter vnstock + RSS, node xử lý + Claude + đầu ra, bảng `pipelines` / `pipeline_runs`, API admin (chưa có canvas), 2 pipeline mẫu | Chạy pipeline mẫu bằng JSON qua API |
-| **P2** | Canvas React Flow: thư viện node, kéo thả, nối dây, thuộc tính, lưu, Chạy / Dừng, xem kết quả | Admin dựng pipeline bằng chuột |
+| **P1** | Danh mục node dùng chung, engine, adapter vnstock + RSS, node xử lý + Claude + đầu ra, bảng `pipelines` / `pipeline_runs`, bảng + API integrations (schema, secret mã hóa, test, hot-reload), API admin (chưa có canvas), 2 pipeline mẫu | Chạy pipeline mẫu bằng JSON qua API; cấu hình nguồn qua API |
+| **P2** | Canvas React Flow: thư viện node, kéo thả, nối dây, thuộc tính, lưu, Chạy / Dừng, xem kết quả; modal cấu hình nguồn + tab Nguồn dữ liệu | Admin dựng pipeline và nhập key bằng UI |
 | **P3** | Pipeline thành tool của Claude trong chat | AI chat trả lời bằng số liệu thật |
-| **P4** | Adapter SSI FastConnect + DNSE, bảng integration (spec #3 §3.2), trang cấu hình nguồn | Nguồn chính thức, bật khi có key |
+| **P4** | Adapter SSI FastConnect + DNSE (schema + `health()` + lấy dữ liệu, fixture) | Nguồn chính thức, bật khi nhập key vào modal |
 
 P1 + P3 đủ để chat hết trả lời "không lấy được số liệu", kể cả khi P2 chưa xong.
 
