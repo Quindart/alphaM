@@ -33,4 +33,7 @@ paths:
   /admin/integrations/{id}/test: { $ref: paths/integrations.yml#/test }
   /admin/pipelines: { $ref: paths/pipelines.yml#/list }
   /admin/pipelines/{id}: { $ref: paths/pipelines.yml#/item }
+  /admin/pipelines/{id}/run: { $ref: paths/pipelines.yml#/run }
+  /admin/pipelines/{id}/runs: { $ref: paths/pipelines.yml#/runs }
+  /admin/pipelines/runs/{run_id}/cancel: { $ref: paths/pipelines.yml#/cancel }
   /admin/pipeline-node-types: { $ref: paths/pipelines.yml#/nodeTypes }

@@ -28,6 +28,7 @@ type Server struct {
 	Keys         *service.LLMKeys
 	Chat         alphamv1.ChatServiceClient
 	Streams      *chat.Registry
+	Runs         *chat.Registry
 	Integrations *service.Integrations
 	Pipelines    alphamv1.PipelineServiceClient
 	PipelineSvc  *service.Pipelines

@@ -80,3 +80,41 @@ nodeTypes:
       '401': { $ref: ../schemas/common.yml#/ProblemResponse }
       '403': { $ref: ../schemas/common.yml#/ProblemResponse }
       '502': { $ref: ../schemas/common.yml#/ProblemResponse }
+run:
+  post:
+    operationId: adminRunPipeline
+    tags: [admin]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: ../schemas/pipeline.yml#/RunPipelineRequest } } }
+    responses:
+      '200': { description: 'SSE stream (events: run, node_started, node_finished, output, invalid, done, error)', content: { text/event-stream: { schema: { type: string } } } }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '502': { $ref: ../schemas/common.yml#/ProblemResponse }
+runs:
+  get:
+    operationId: adminListPipelineRuns
+    tags: [admin]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+    responses:
+      '200': { description: Runs, content: { application/json: { schema: { $ref: ../schemas/pipeline.yml#/PipelineRunList } } } }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }
+cancel:
+  post:
+    operationId: adminCancelPipelineRun
+    tags: [admin]
+    parameters:
+      - { name: run_id, in: path, required: true, schema: { type: string, format: uuid } }
+    responses:
+      '204': { description: Cancel requested }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }

@@ -117,3 +117,11 @@ func (r problemResp) VisitAdminDeletePipelineResponse(w http.ResponseWriter) err
 func (r problemResp) VisitAdminListPipelineNodeTypesResponse(w http.ResponseWriter) error {
 	return r.write(w)
 }
+
+func (r problemResp) VisitAdminRunPipelineResponse(w http.ResponseWriter) error { return r.write(w) }
+func (r problemResp) VisitAdminCancelPipelineRunResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
+func (r problemResp) VisitAdminListPipelineRunsResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}

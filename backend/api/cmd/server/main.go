@@ -85,7 +85,7 @@ func main() {
 	srv := &handler.Server{
 		Analysis: analysis, Cfg: cfg, Repo: repo, Sessions: store, Google: auth.NewGoogle(oc, verifier, rdb),
 		AuthSvc: &service.Auth{Repo: repo, Sessions: store, AdminEmails: cfg.AdminEmails}, Log: lg,
-		Keys: keys, Chat: alphamv1.NewChatServiceClient(conn), Streams: chat.NewRegistry(),
+		Keys: keys, Chat: alphamv1.NewChatServiceClient(conn), Streams: chat.NewRegistry(), Runs: chat.NewRegistry(),
 		Integrations: integ, Pipelines: alphamv1.NewPipelineServiceClient(conn),
 	}
 	srv.PipelineSvc = &service.Pipelines{Repo: repo, Redis: rdb, Validate: srv.Validator()}

@@ -939,6 +939,93 @@ paths:
           $ref: '#/components/responses/ProblemResponse'
         '404':
           $ref: '#/components/responses/ProblemResponse'
+  /admin/pipelines/{id}/run:
+    post:
+      operationId: adminRunPipeline
+      tags:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunPipelineRequest'
+      responses:
+        '200':
+          description: 'SSE stream (events: run, node_started, node_finished, output, invalid, done, error)'
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
+        '403':
+          $ref: '#/components/responses/ProblemResponse'
+        '404':
+          $ref: '#/components/responses/ProblemResponse'
+        '502':
+          $ref: '#/components/responses/ProblemResponse'
+  /admin/pipelines/{id}/runs:
+    get:
+      operationId: adminListPipelineRuns
+      tags:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Runs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PipelineRunList'
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
+        '403':
+          $ref: '#/components/responses/ProblemResponse'
+        '404':
+          $ref: '#/components/responses/ProblemResponse'
+  /admin/pipelines/runs/{run_id}/cancel:
+    post:
+      operationId: adminCancelPipelineRun
+      tags:
+        - admin
+      parameters:
+        - name: run_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Cancel requested
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
+        '403':
+          $ref: '#/components/responses/ProblemResponse'
+        '404':
+          $ref: '#/components/responses/ProblemResponse'
   /admin/pipeline-node-types:
     get:
       operationId: adminListPipelineNodeTypes
@@ -1640,6 +1727,67 @@ components:
       properties:
         enabled_for_chat:
           type: boolean
+    RunPipelineRequest:
+      type: object
+      properties:
+        params:
+          type: object
+          additionalProperties: true
+    PipelineRun:
+      type: object
+      required:
+        - id
+        - pipeline_version
+        - trigger
+        - status
+        - params
+        - node_results
+        - error
+        - started_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        pipeline_version:
+          type: integer
+          format: int32
+        trigger:
+          type: string
+          enum:
+            - manual
+            - chat
+        status:
+          type: string
+          enum:
+            - running
+            - ok
+            - partial
+            - error
+            - cancelled
+        params:
+          type: object
+          additionalProperties: true
+        node_results:
+          type: object
+          additionalProperties: true
+        error:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+    PipelineRunList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PipelineRun'
     NodeTypeList:
       type: object
       required:
