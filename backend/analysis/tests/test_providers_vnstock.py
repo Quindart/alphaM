@@ -33,8 +33,8 @@ class FakeClient:
 def provider():
     clients = []
 
-    def factory(src):
-        c = FakeClient(src)
+    def factory(cfg):
+        c = FakeClient(cfg["source"])
         clients.append(c)
         return c
 
@@ -296,3 +296,29 @@ def test_malformed_row_becomes_provider_error():
         p.quotes(["HPG"])
     with pytest.raises(ProviderError):
         p.fundamentals(["HPG"], "quarter")
+
+
+def test_factory_receives_full_config_with_api_key():
+    seen = []
+
+    def factory(cfg):
+        seen.append(cfg)
+        return FakeClient(cfg["source"])
+
+    p = VnstockProvider(client_factory=factory, today=lambda: date(2026, 12, 16))
+    p.configure({"source": "VCI", "api_key": "  vs-key-123  ", "rate_limit_per_s": 100})
+    p.group_symbols("VN30")
+    assert seen[0]["api_key"] == "vs-key-123" and seen[0]["source"] == "VCI"
+
+
+def test_configure_trims_and_whitespace_required_is_missing():
+    class Keyed(BaseProvider):
+        schema = ProviderSchema(id="k", label="K", category="market", capabilities=(),
+                                fields=(Field("key", "Key", "secret", required=True),
+                                        Field("name", "Name", "string")))
+
+    p = Keyed()
+    p.configure({"key": "  abc ", "name": " x "})
+    assert p.cfg == {"key": "abc", "name": "x"}
+    with pytest.raises(NotConfigured):
+        Keyed().configure({"key": "  \n\t "})

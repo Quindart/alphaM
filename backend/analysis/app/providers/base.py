@@ -63,6 +63,8 @@ class BaseProvider:
         merged: dict[str, Any] = {}
         for f in self.schema.fields:
             v = cfg.get(f.key, f.default)
+            if isinstance(v, str):
+                v = v.strip()
             if f.type in SECRET_TYPES and not isinstance(v, str):
                 v = None
             if f.required and (v is None or v == "" or v == []):

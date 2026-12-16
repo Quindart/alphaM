@@ -81,13 +81,22 @@ class FilterCfg(BaseModel):
     mode: Literal["and", "or"] = "and"
 
 
+def _num(v: Any) -> float | None:
+    if isinstance(v, bool):
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
 def _match(cell: Any, c: Condition) -> bool:
     if c.op == "contains":
         return str(c.value).lower() in str(cell or "").lower()
     if cell is None:  # null (e.g. indicator warm-up) only matches "!="
         return c.op == "!="
-    if isinstance(c.value, float | int) and isinstance(cell, int | float) and not isinstance(cell, bool):
-        a, b = float(cell), float(c.value)
+    if isinstance(cell, int | float) and not isinstance(cell, bool) and _num(c.value) is not None:
+        a, b = float(cell), float(_num(c.value))  # type: ignore[arg-type]
     else:
         a, b = str(cell), str(c.value)  # type: ignore[assignment]
     return {"<": a < b, "<=": a <= b, ">": a > b, ">=": a >= b, "==": a == b, "!=": a != b}[c.op]

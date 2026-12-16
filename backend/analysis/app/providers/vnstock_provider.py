@@ -21,7 +21,7 @@ class VnstockClient(Protocol):
     def group(self, name: str) -> list[str]: ...
 
 
-def _no_client(source: str) -> VnstockClient:
+def _no_client(cfg: dict[str, Any]) -> VnstockClient:
     raise ProviderError("vnstock client chưa được cài")
 
 
@@ -50,7 +50,7 @@ class VnstockProvider(BaseProvider):
         ),
     )
 
-    def __init__(self, client_factory: Callable[[str], VnstockClient] | None = None,
+    def __init__(self, client_factory: Callable[[dict[str, Any]], VnstockClient] | None = None,
                  today: Callable[[], date] = date.today) -> None:
         super().__init__()
         self._factory = client_factory or _no_client
@@ -68,7 +68,7 @@ class VnstockProvider(BaseProvider):
 
     def _c(self) -> VnstockClient:
         if self._client is None:
-            self._client = self._factory(str(self.cfg.get("source", "KBS")))
+            self._client = self._factory(dict(self.cfg))
         return self._client
 
     def _call(self, what: str, fn: Callable[..., Any], *args: Any) -> Any:

@@ -161,3 +161,9 @@ def test_filter_null_cells_never_match_ordering_ops():
     assert [r["symbol"] for r in lt.rows] == ["B", "C"]
     ne = run(process.FILTER, {"table": t}, {"conditions": [{"column": "rsi", "op": "!=", "value": 55}]})["table"]
     assert [r["symbol"] for r in ne.rows] == ["A", "C"]
+
+
+def test_filter_numeric_string_value_compares_numerically():
+    t = make_table("q", [{"symbol": "A", "v": 5}, {"symbol": "B", "v": 50}])
+    f = run(process.FILTER, {"table": t}, {"conditions": [{"column": "v", "op": ">", "value": "30"}]})["table"]
+    assert [r["symbol"] for r in f.rows] == ["B"]
