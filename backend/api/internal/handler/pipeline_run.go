@@ -17,6 +17,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	grpcstatus "google.golang.org/grpc/status"
 )
 
 const pipelineRunTimeout = 90 * time.Second
@@ -24,6 +26,7 @@ const pipelineRunTimeout = 90 * time.Second
 type pipelineSSE struct {
 	s       *Server
 	stream  grpc.ServerStreamingClient[alphamv1.PipelineEvent]
+	ctx     context.Context
 	runID   pgtype.UUID
 	reqID   string
 	release func()
@@ -60,7 +63,7 @@ func (r *pipelineSSE) VisitAdminRunPipelineResponse(w http.ResponseWriter) error
 		if err != nil {
 			r.s.Log.Error("pipeline stream failed", "request_id", r.reqID, "err", err)
 			status, errMsg = "error", "luồng chạy bị ngắt"
-			if errors.Is(err, context.Canceled) {
+			if grpcstatus.Code(err) == codes.Canceled || errors.Is(err, context.Canceled) || errors.Is(r.ctx.Err(), context.Canceled) {
 				status = "cancelled"
 			}
 			writeEvent(w, "error", httpx.Problem{Type: "https://alpham.local/problems/stream_failed", Title: "Bad Gateway",
@@ -130,7 +133,7 @@ func (s *Server) AdminRunPipeline(ctx context.Context, req gen.AdminRunPipelineR
 		return s.unavailable(c, err), nil
 	}
 	s.audit(c, sess.UserID, "pipeline.run", req.Id.String(), map[string]any{"run_id": runKey})
-	return &pipelineSSE{s: s, stream: stream, runID: run.ID, reqID: reqID(c), release: done}, nil
+	return &pipelineSSE{s: s, stream: stream, ctx: octx, runID: run.ID, reqID: reqID(c), release: done}, nil
 }
 
 func (s *Server) AdminCancelPipelineRun(ctx context.Context, req gen.AdminCancelPipelineRunRequestObject) (gen.AdminCancelPipelineRunResponseObject, error) {

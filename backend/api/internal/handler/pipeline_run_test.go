@@ -4,11 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	alphamv1 "github.com/alpham/api/internal/grpc/gen/alpham/v1"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 type pipeStream struct {
@@ -64,6 +68,71 @@ func TestRunPipelineStreamsAndRecords(t *testing.T) {
 	w = e.call("GET", "/api/v1/admin/pipelines/"+p.Id+"/runs", admin, "")
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"status":"ok"`) || !strings.Contains(w.Body.String(), `"symbol":"HPG"`) {
 		t.Fatalf("runs: %d %s", w.Code, w.Body)
+	}
+}
+
+type blockingStream struct {
+	grpc.ClientStream
+	ctx context.Context
+}
+
+func (s *blockingStream) Recv() (*alphamv1.PipelineEvent, error) {
+	<-s.ctx.Done()
+	return nil, status.Error(codes.Canceled, "context canceled")
+}
+
+func TestPipelineRunCancelMarksCancelled(t *testing.T) {
+	e := newEnv(t)
+	e.s.Pipelines = &fakePipelines{run: func(ctx context.Context, _ *alphamv1.RunPipelineRequest) (grpc.ServerStreamingClient[alphamv1.PipelineEvent], error) {
+		return &blockingStream{ctx: ctx}, nil
+	}}
+	admin := e.login(t, "a1", "boss@x.com")
+	w := e.call("POST", "/api/v1/admin/pipelines", admin, `{"slug":"brief","title":"Bản tin","graph":{"nodes":[{"id":"o","type":"out_text"}],"edges":[]}}`)
+	var p struct{ Id string }
+	_ = json.Unmarshal(w.Body.Bytes(), &p)
+
+	bodyCh := make(chan string, 1)
+	go func() { bodyCh <- e.call("POST", "/api/v1/admin/pipelines/"+p.Id+"/run", admin, `{}`).Body.String() }()
+
+	var runID string
+	deadline := time.Now().Add(5 * time.Second)
+	for runID == "" && time.Now().Before(deadline) {
+		rw := e.call("GET", "/api/v1/admin/pipelines/"+p.Id+"/runs", admin, "")
+		var list struct {
+			Items []struct{ Id, Status string }
+		}
+		_ = json.Unmarshal(rw.Body.Bytes(), &list)
+		if len(list.Items) > 0 && list.Items[0].Status == "running" {
+			runID = list.Items[0].Id
+		} else {
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	if runID == "" {
+		t.Fatal("run never started")
+	}
+	if w := e.call("POST", "/api/v1/admin/pipelines/runs/"+runID+"/cancel", admin, ""); w.Code != 204 {
+		t.Fatalf("cancel: %d %s", w.Code, w.Body)
+	}
+	var body string
+	select {
+	case body = <-bodyCh:
+	case <-time.After(5 * time.Second):
+		t.Fatal("run did not end after cancel")
+	}
+	if !regexp.MustCompile(`event: run\ndata: \{"run_id":"`+runID).MatchString(body) || !strings.Contains(body, "event: error\n") {
+		t.Fatalf("sse body: %s", body)
+	}
+	var status string
+	for i := 0; i < 100 && status != "cancelled"; i++ {
+		rw := e.call("GET", "/api/v1/admin/pipelines/"+p.Id+"/runs", admin, "")
+		var list struct{ Items []struct{ Status string } }
+		_ = json.Unmarshal(rw.Body.Bytes(), &list)
+		status = list.Items[0].Status
+		time.Sleep(10 * time.Millisecond)
+	}
+	if status != "cancelled" {
+		t.Fatalf("run status = %q, want cancelled", status)
 	}
 }
 
