@@ -2,8 +2,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { server } from "@/test/handlers";
+
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 import { PipelinesListPage } from "./PipelinesListPage";
 
 const p = (id: string, slug: string, title: string, chat = false) => ({

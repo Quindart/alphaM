@@ -3,7 +3,8 @@ import { Switch } from "radix-ui";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/fetcher";
-import { useAdminGetPipeline, useAdminPatchPipeline, useAdminUpdatePipeline } from "@/lib/api/gen/admin/admin";
+import { useAdminGetPipeline, useAdminListIntegrations, useAdminPatchPipeline, useAdminUpdatePipeline } from "@/lib/api/gen/admin/admin";
+import { ProviderConfigModal } from "../integrations/ProviderConfigModal";
 import { useNodeCatalog } from "./api/catalog";
 import { Palette } from "./canvas/Palette";
 import { PipelineCanvas } from "./canvas/PipelineCanvas";
@@ -51,7 +52,14 @@ export function PipelineEditorPage({ id }: { id: string }) {
   const meta = { slug: q.data?.slug ?? "", title: q.data?.title ?? "", description: q.data?.description ?? "", chat: chatOverride ?? q.data?.enabled_for_chat ?? false };
   const [serverIssues, setServerIssues] = useState<GraphIssue[]>([]);
   const [runOpen, setRunOpen] = useState(false);
-  const [, setProviderOpen] = useState<string | null>(null);
+  const [providerId, setProviderOpen] = useState<string | null>(null);
+  const integrationsQ = useAdminListIntegrations();
+  const provider = providerId ? integrationsQ.data?.items.find((i) => i.id === providerId) ?? null : null;
+  const openNode = (nodeId: string) => {
+    const n = usePipelineStore.getState().nodes.find((x) => x.id === nodeId);
+    const pid = n ? catalogMap.get(n.type)?.provider : null;
+    if (pid) setProviderOpen(pid);
+  };
   const run = useRunPipeline(id);
 
   useEffect(() => {
@@ -119,7 +127,7 @@ export function PipelineEditorPage({ id }: { id: string }) {
       )}
       <div className="flex min-h-0 flex-1">
         <Palette catalog={catalog} />
-        <div className="min-w-0 flex-1"><PipelineCanvas catalog={catalog} onNodeOpen={setProviderOpen} nodeRun={run.nodeRun} issues={canvasIssues} /></div>
+        <div className="min-w-0 flex-1"><PipelineCanvas catalog={catalog} onNodeOpen={openNode} nodeRun={run.nodeRun} issues={canvasIssues} /></div>
         <div className="w-72 border-l border-border"><PropertiesPanel catalog={catalog} onOpenProvider={setProviderOpen} /></div>
       </div>
       <section aria-label="Kết quả" className="max-h-60 overflow-auto border-t border-border p-3">
@@ -132,6 +140,7 @@ export function PipelineEditorPage({ id }: { id: string }) {
         )}
         {run.outputs.map((o, i) => <div key={i} className="mb-3"><BlockView block={o.block as Block} /></div>)}
       </section>
+      <ProviderConfigModal provider={provider} onClose={() => setProviderOpen(null)} />
       <RunDialog open={runOpen} params={params} onClose={() => setRunOpen(false)} onSubmit={(v) => { setRunOpen(false); void run.start(v); }} />
     </div>
   );

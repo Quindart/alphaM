@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { Switch } from "radix-ui";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -11,11 +12,10 @@ import { fmtShort } from "@/features/chat/format";
 const th = "h-8 border-b border-border px-2 text-left text-xs font-normal text-text-muted";
 const td = "h-10 border-b border-border px-2 text-sm";
 
-// Editor route lands in Task 9; until it is registered, navigate with a plain location change.
-const openEditor = (id: string) => window.location.assign(`/app/admin/pipelines/${id}`);
-
 export function PipelinesListPage() {
   const qc = useQueryClient();
+  const navigate = useNavigate();
+  const openEditor = (id: string) => void navigate({ to: "/admin/pipelines/$id", params: { id } });
   const q = useAdminListPipelines({ query: { refetchInterval: 30_000 } });
   const refresh = () => qc.invalidateQueries({ queryKey: getAdminListPipelinesQueryKey() });
   const onError = (e: unknown) => toast.error(e instanceof ApiError ? e.message : "Thao tác thất bại");

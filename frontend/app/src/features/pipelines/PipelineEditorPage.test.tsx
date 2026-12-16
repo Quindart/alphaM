@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { beforeAll, expect, it, vi } from "vitest";
 import { server } from "@/test/handlers";
+import { usePipelineStore } from "./graph/store";
 import { PipelineEditorPage } from "./PipelineEditorPage";
 
 // jsdom lacks ResizeObserver, which React Flow needs.
@@ -26,4 +27,22 @@ it("loads the pipeline into the canvas and shows the version and unsaved state",
   expect(await screen.findByText("Phân tích một mã")).toBeInTheDocument();
   expect(screen.getByText(/v3/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Chạy" })).toBeDisabled(); // out_text.text is required and unwired
+});
+
+it("opens the provider modal from the properties panel of a provider node", async () => {
+  server.use(
+    http.get("/api/v1/admin/pipelines/p1", () => HttpResponse.json({ ...pipeline, graph: { nodes: [{ id: "q", type: "dnse_quotes", config: {}, position: { x: 0, y: 0 } }], edges: [] } })),
+    http.get("/api/v1/admin/pipeline-node-types", () => HttpResponse.json({ items: [
+      { type: "dnse_quotes", group: "source", label: "DNSE quotes", provider: "dnse", inputs: [], outputs: [], config_schema: {} },
+    ] })),
+    http.get("/api/v1/admin/integrations", () => HttpResponse.json({ items: [
+      { id: "dnse", label: "DNSE LightSpeed", category: "market", capabilities: [], enabled: true, state: "needs_key", fields: [], config: {}, secrets: {} },
+    ] })),
+  );
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={qc}><PipelineEditorPage id="p1" /></QueryClientProvider>);
+  await screen.findAllByText("DNSE quotes");
+  act(() => usePipelineStore.getState().select("q"));
+  (await screen.findByRole("button", { name: "Cấu hình nguồn" })).click();
+  expect(await screen.findByRole("heading", { name: "DNSE LightSpeed" })).toBeInTheDocument();
 });

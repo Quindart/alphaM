@@ -1,4 +1,4 @@
-import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, useParams } from "@tanstack/react-router";
 import { AppLayout } from "@/features/shell/app-layout";
 import { LoginPage } from "@/features/auth/login-page";
 import { RequireRole } from "@/features/auth/require-role";
@@ -8,6 +8,9 @@ import { AuditPage } from "@/features/admin/audit-page";
 import { SseDemoPage } from "@/features/system/sse-demo-page";
 import { ChatPage } from "@/features/chat/layout/chat-page";
 import { LLMKeysPage } from "@/features/admin/llm-keys/llm-keys-page";
+import { PipelinesListPage } from "@/features/pipelines/PipelinesListPage";
+import { PipelineEditorPage } from "@/features/pipelines/PipelineEditorPage";
+import { IntegrationsPage } from "@/features/integrations/IntegrationsPage";
 
 const root = createRootRoute();
 const login = createRoute({ getParentRoute: () => root, path: "/login", component: LoginPage });
@@ -21,10 +24,19 @@ const chat = createRoute({ getParentRoute: () => shell, path: "/chat", component
   validateSearch: (s: Record<string, unknown>): { c?: string } => (typeof s.c === "string" && s.c ? { c: s.c } : {}) });
 const llmKeys = createRoute({ getParentRoute: () => shell, path: "/admin/integrations/anthropic",
   component: () => <RequireRole role="admin"><LLMKeysPage /></RequireRole> });
+const pipelines = createRoute({ getParentRoute: () => shell, path: "/admin/pipelines",
+  component: () => <RequireRole role="admin"><PipelinesListPage /></RequireRole> });
+function PipelineEditorRoute() {
+  const { id } = useParams({ from: "/shell/admin/pipelines/$id" });
+  return <RequireRole role="admin"><PipelineEditorPage id={id} /></RequireRole>;
+}
+const pipelineEditor = createRoute({ getParentRoute: () => shell, path: "/admin/pipelines/$id", component: PipelineEditorRoute });
+const integrations = createRoute({ getParentRoute: () => shell, path: "/admin/integrations",
+  component: () => <RequireRole role="admin"><IntegrationsPage /></RequireRole> });
 const sse = createRoute({ getParentRoute: () => shell, path: "/system/sse-demo", component: SseDemoPage });
 
 export const router = createRouter({
-  routeTree: root.addChildren([login, shell.addChildren([profile, chat, users, audit, llmKeys, sse])]),
+  routeTree: root.addChildren([login, shell.addChildren([profile, chat, users, audit, llmKeys, pipelines, pipelineEditor, integrations, sse])]),
   basepath: "/app",
 });
 
