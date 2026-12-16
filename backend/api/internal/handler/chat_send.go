@@ -202,7 +202,8 @@ func (r *chatSSE) VisitChatSendMessageResponse(w http.ResponseWriter) error {
 				if !errors.Is(res.err, io.EOF) {
 					r.s.Log.Error("chat stream failed", "request_id", r.reqID, "err", res.err)
 				}
-				r.persistInterrupted(parts, true)
+				// analysis already sent a notice for "no key"; add a generic one only for other failures
+				r.persistInterrupted(parts, status.Code(res.err) != codes.ResourceExhausted)
 				writeEvent(w, "error", r.streamProblem(res.err))
 				return nil
 			}

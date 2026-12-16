@@ -125,6 +125,9 @@ func TestSendMessageErrorPersistsInterrupted(t *testing.T) {
 	if len(rows) != 2 || !rows[1].Interrupted || !strings.Contains(string(rows[1].Content), "một phần") {
 		t.Fatalf("interrupted row: %+v", rows)
 	}
+	if strings.Count(string(rows[1].Ui), `"type":"notice"`) != 0 {
+		t.Fatalf("no generic failed notice on llm_unavailable: %s", rows[1].Ui)
+	}
 }
 
 func TestSendMessageGuards(t *testing.T) {
