@@ -1,0 +1,2 @@
+{"slug": "symbol_analysis", "title": "Phân tích một mã", "description": "Tạm thời, Task 14 điền graph thật", "enabled_for_chat": false,
+ "graph": {"nodes": [{"id": "o", "type": "out_text"}], "edges": []}}

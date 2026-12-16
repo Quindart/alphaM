@@ -31,3 +31,6 @@ paths:
   /admin/integrations: { $ref: paths/integrations.yml#/list }
   /admin/integrations/{id}: { $ref: paths/integrations.yml#/item }
   /admin/integrations/{id}/test: { $ref: paths/integrations.yml#/test }
+  /admin/pipelines: { $ref: paths/pipelines.yml#/list }
+  /admin/pipelines/{id}: { $ref: paths/pipelines.yml#/item }
+  /admin/pipeline-node-types: { $ref: paths/pipelines.yml#/nodeTypes }

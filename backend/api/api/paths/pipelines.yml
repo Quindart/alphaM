@@ -1,0 +1,82 @@
+list:
+  get:
+    operationId: adminListPipelines
+    tags: [admin]
+    responses:
+      '200': { description: Pipelines, content: { application/json: { schema: { $ref: ../schemas/pipeline.yml#/PipelineList } } } }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+  post:
+    operationId: adminCreatePipeline
+    tags: [admin]
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: ../schemas/pipeline.yml#/CreatePipelineRequest } } }
+    responses:
+      '201': { description: Created, content: { application/json: { schema: { $ref: ../schemas/pipeline.yml#/Pipeline } } } }
+      '400': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '409': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '422': { $ref: ../schemas/common.yml#/GraphProblemResponse }
+      '502': { $ref: ../schemas/common.yml#/ProblemResponse }
+item:
+  get:
+    operationId: adminGetPipeline
+    tags: [admin]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    responses:
+      '200': { description: Pipeline, content: { application/json: { schema: { $ref: ../schemas/pipeline.yml#/Pipeline } } } }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }
+  put:
+    operationId: adminUpdatePipeline
+    tags: [admin]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: ../schemas/pipeline.yml#/UpdatePipelineRequest } } }
+    responses:
+      '200': { description: Saved, content: { application/json: { schema: { $ref: ../schemas/pipeline.yml#/Pipeline } } } }
+      '400': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '409': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '422': { $ref: ../schemas/common.yml#/GraphProblemResponse }
+      '502': { $ref: ../schemas/common.yml#/ProblemResponse }
+  patch:
+    operationId: adminPatchPipeline
+    tags: [admin]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    requestBody:
+      required: true
+      content: { application/json: { schema: { $ref: ../schemas/pipeline.yml#/PatchPipelineRequest } } }
+    responses:
+      '200': { description: Updated, content: { application/json: { schema: { $ref: ../schemas/pipeline.yml#/Pipeline } } } }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }
+  delete:
+    operationId: adminDeletePipeline
+    tags: [admin]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    responses:
+      '204': { description: Deleted }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '404': { $ref: ../schemas/common.yml#/ProblemResponse }
+nodeTypes:
+  get:
+    operationId: adminListPipelineNodeTypes
+    tags: [admin]
+    responses:
+      '200': { description: Node catalog, content: { application/json: { schema: { $ref: ../schemas/pipeline.yml#/NodeTypeList } } } }
+      '401': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '403': { $ref: ../schemas/common.yml#/ProblemResponse }
+      '502': { $ref: ../schemas/common.yml#/ProblemResponse }

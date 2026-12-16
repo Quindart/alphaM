@@ -1,0 +1,2 @@
+{"slug": "market_overview", "title": "Tổng quan phiên", "description": "Tạm thời, Task 14 điền graph thật", "enabled_for_chat": false,
+ "graph": {"nodes": [{"id": "o", "type": "out_text"}], "edges": []}}

@@ -88,6 +88,7 @@ func main() {
 		Keys: keys, Chat: alphamv1.NewChatServiceClient(conn), Streams: chat.NewRegistry(),
 		Integrations: integ, Pipelines: alphamv1.NewPipelineServiceClient(conn),
 	}
+	srv.PipelineSvc = &service.Pipelines{Repo: repo, Redis: rdb, Validate: srv.Validator()}
 	httpSrv := &http.Server{Addr: cfg.HTTPAddr, Handler: handler.NewRouter(srv),
 		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 120 * time.Second}
 	glis, err := net.Listen("tcp", cfg.GRPCAddr)

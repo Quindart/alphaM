@@ -80,6 +80,7 @@ func newEnv(t *testing.T) env {
 		Integrations: &service.Integrations{Repo: repo, Box: box, Redis: rdb},
 		Streams:      chat.NewRegistry(),
 	}
+	s.PipelineSvc = &service.Pipelines{Repo: repo, Redis: rdb, Validate: s.Validator()}
 	return env{mr: mr, r: NewRouter(s), s: s}
 }
 

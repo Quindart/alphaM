@@ -30,6 +30,7 @@ type Server struct {
 	Streams      *chat.Registry
 	Integrations *service.Integrations
 	Pipelines    alphamv1.PipelineServiceClient
+	PipelineSvc  *service.Pipelines
 }
 
 var _ gen.StrictServerInterface = (*Server)(nil)

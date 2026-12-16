@@ -781,6 +781,182 @@ paths:
           $ref: '#/components/responses/ProblemResponse'
         '503':
           $ref: '#/components/responses/ProblemResponse'
+  /admin/pipelines:
+    get:
+      operationId: adminListPipelines
+      tags:
+        - admin
+      responses:
+        '200':
+          description: Pipelines
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PipelineList'
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
+        '403':
+          $ref: '#/components/responses/ProblemResponse'
+    post:
+      operationId: adminCreatePipeline
+      tags:
+        - admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePipelineRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pipeline'
+        '400':
+          $ref: '#/components/responses/ProblemResponse'
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
+        '403':
+          $ref: '#/components/responses/ProblemResponse'
+        '409':
+          $ref: '#/components/responses/ProblemResponse'
+        '422':
+          $ref: '#/components/responses/GraphProblemResponse'
+        '502':
+          $ref: '#/components/responses/ProblemResponse'
+  /admin/pipelines/{id}:
+    get:
+      operationId: adminGetPipeline
+      tags:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Pipeline
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pipeline'
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
+        '403':
+          $ref: '#/components/responses/ProblemResponse'
+        '404':
+          $ref: '#/components/responses/ProblemResponse'
+    put:
+      operationId: adminUpdatePipeline
+      tags:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePipelineRequest'
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pipeline'
+        '400':
+          $ref: '#/components/responses/ProblemResponse'
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
+        '403':
+          $ref: '#/components/responses/ProblemResponse'
+        '404':
+          $ref: '#/components/responses/ProblemResponse'
+        '409':
+          $ref: '#/components/responses/ProblemResponse'
+        '422':
+          $ref: '#/components/responses/GraphProblemResponse'
+        '502':
+          $ref: '#/components/responses/ProblemResponse'
+    patch:
+      operationId: adminPatchPipeline
+      tags:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchPipelineRequest'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pipeline'
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
+        '403':
+          $ref: '#/components/responses/ProblemResponse'
+        '404':
+          $ref: '#/components/responses/ProblemResponse'
+    delete:
+      operationId: adminDeletePipeline
+      tags:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
+        '403':
+          $ref: '#/components/responses/ProblemResponse'
+        '404':
+          $ref: '#/components/responses/ProblemResponse'
+  /admin/pipeline-node-types:
+    get:
+      operationId: adminListPipelineNodeTypes
+      tags:
+        - admin
+      responses:
+        '200':
+          description: Node catalog
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NodeTypeList'
+        '401':
+          $ref: '#/components/responses/ProblemResponse'
+        '403':
+          $ref: '#/components/responses/ProblemResponse'
+        '502':
+          $ref: '#/components/responses/ProblemResponse'
 components:
   securitySchemes:
     cookieAuth:
@@ -1354,6 +1530,126 @@ components:
           format: int32
         error:
           type: string
+    Graph:
+      type: object
+      additionalProperties: true
+      description: '{nodes: [{id, type, config, position}], edges: [{id, from: {node, port}, to: {node, port}}]}'
+    Pipeline:
+      type: object
+      required:
+        - id
+        - slug
+        - title
+        - description
+        - enabled_for_chat
+        - graph
+        - version
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        enabled_for_chat:
+          type: boolean
+        graph:
+          $ref: '#/components/schemas/Graph'
+        version:
+          type: integer
+          format: int32
+        last_run_status:
+          type: string
+          nullable: true
+        last_run_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    PipelineList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Pipeline'
+    CreatePipelineRequest:
+      type: object
+      properties:
+        template:
+          type: string
+          enum:
+            - market_overview
+            - symbol_analysis
+        slug:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        graph:
+          $ref: '#/components/schemas/Graph'
+    GraphError:
+      type: object
+      required:
+        - node_id
+        - port
+        - message
+      properties:
+        node_id:
+          type: string
+        port:
+          type: string
+        message:
+          type: string
+    UpdatePipelineRequest:
+      type: object
+      required:
+        - version
+        - slug
+        - title
+        - graph
+      properties:
+        version:
+          type: integer
+          format: int32
+        slug:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        graph:
+          $ref: '#/components/schemas/Graph'
+    PatchPipelineRequest:
+      type: object
+      required:
+        - enabled_for_chat
+      properties:
+        enabled_for_chat:
+          type: boolean
+    NodeTypeList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
   responses:
     ProblemResponse:
       description: Error
@@ -1361,6 +1657,19 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    GraphProblemResponse:
+      description: Graph invalid
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - type: object
+                properties:
+                  errors:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/GraphError'
   parameters:
     Cursor:
       name: cursor

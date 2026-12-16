@@ -1,0 +1,80 @@
+Graph:
+  type: object
+  additionalProperties: true
+  description: '{nodes: [{id, type, config, position}], edges: [{id, from: {node, port}, to: {node, port}}]}'
+GraphError:
+  type: object
+  required: [node_id, port, message]
+  properties:
+    node_id: { type: string }
+    port: { type: string }
+    message: { type: string }
+Pipeline:
+  type: object
+  required: [id, slug, title, description, enabled_for_chat, graph, version, created_at, updated_at]
+  properties:
+    id: { type: string, format: uuid }
+    slug: { type: string }
+    title: { type: string }
+    description: { type: string }
+    enabled_for_chat: { type: boolean }
+    graph: { $ref: '#/Graph' }
+    version: { type: integer, format: int32 }
+    last_run_status: { type: string, nullable: true }
+    last_run_at: { type: string, format: date-time, nullable: true }
+    created_at: { type: string, format: date-time }
+    updated_at: { type: string, format: date-time }
+PipelineList:
+  type: object
+  required: [items]
+  properties:
+    items: { type: array, items: { $ref: '#/Pipeline' } }
+CreatePipelineRequest:
+  type: object
+  properties:
+    template: { type: string, enum: [market_overview, symbol_analysis] }
+    slug: { type: string }
+    title: { type: string }
+    description: { type: string }
+    graph: { $ref: '#/Graph' }
+UpdatePipelineRequest:
+  type: object
+  required: [version, slug, title, graph]
+  properties:
+    version: { type: integer, format: int32 }
+    slug: { type: string }
+    title: { type: string }
+    description: { type: string }
+    graph: { $ref: '#/Graph' }
+PatchPipelineRequest:
+  type: object
+  required: [enabled_for_chat]
+  properties:
+    enabled_for_chat: { type: boolean }
+PipelineRun:
+  type: object
+  required: [id, pipeline_version, trigger, status, params, node_results, error, started_at]
+  properties:
+    id: { type: string, format: uuid }
+    pipeline_version: { type: integer, format: int32 }
+    trigger: { type: string, enum: [manual, chat] }
+    status: { type: string, enum: [running, ok, partial, error, cancelled] }
+    params: { type: object, additionalProperties: true }
+    node_results: { type: object, additionalProperties: true }
+    error: { type: string }
+    started_at: { type: string, format: date-time }
+    finished_at: { type: string, format: date-time, nullable: true }
+PipelineRunList:
+  type: object
+  required: [items]
+  properties:
+    items: { type: array, items: { $ref: '#/PipelineRun' } }
+RunPipelineRequest:
+  type: object
+  properties:
+    params: { type: object, additionalProperties: true }
+NodeTypeList:
+  type: object
+  required: [items]
+  properties:
+    items: { type: array, items: { type: object, additionalProperties: true } }

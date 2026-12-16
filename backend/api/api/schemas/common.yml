@@ -15,3 +15,13 @@ ProblemResponse:
   content:
     application/problem+json:
       schema: { $ref: '#/Problem' }
+GraphProblemResponse:
+  description: Graph invalid
+  content:
+    application/problem+json:
+      schema:
+        allOf:
+          - $ref: '#/Problem'
+          - type: object
+            properties:
+              errors: { type: array, items: { $ref: ./pipeline.yml#/GraphError } }

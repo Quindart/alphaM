@@ -107,3 +107,13 @@ func (r problemResp) VisitAdminPatchIntegrationResponse(w http.ResponseWriter) e
 func (r problemResp) VisitAdminTestIntegrationResponse(w http.ResponseWriter) error {
 	return r.write(w)
 }
+
+func (r problemResp) VisitAdminListPipelinesResponse(w http.ResponseWriter) error  { return r.write(w) }
+func (r problemResp) VisitAdminCreatePipelineResponse(w http.ResponseWriter) error { return r.write(w) }
+func (r problemResp) VisitAdminGetPipelineResponse(w http.ResponseWriter) error    { return r.write(w) }
+func (r problemResp) VisitAdminUpdatePipelineResponse(w http.ResponseWriter) error { return r.write(w) }
+func (r problemResp) VisitAdminPatchPipelineResponse(w http.ResponseWriter) error  { return r.write(w) }
+func (r problemResp) VisitAdminDeletePipelineResponse(w http.ResponseWriter) error { return r.write(w) }
+func (r problemResp) VisitAdminListPipelineNodeTypesResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
