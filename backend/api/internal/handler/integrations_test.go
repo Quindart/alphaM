@@ -107,3 +107,74 @@ func TestIntegrationsAdminFlow(t *testing.T) {
 		t.Fatalf("audit: %s", w.Body)
 	}
 }
+
+func TestIntegrationsSecretKeepAndDelete(t *testing.T) {
+	e := newEnv(t)
+	registerTestSchemas(t, e)
+	admin := e.login(t, "a1", "boss@x.com")
+	put := func(body string) (int, string) {
+		w := e.call("PUT", "/api/v1/admin/integrations/dnse", admin, body)
+		return w.Code, w.Body.String()
+	}
+	if c, b := put(`{"secrets":{"api_key":"KEY-abcd"}}`); c != 200 || !strings.Contains(b, `"secrets":{"api_key":"abcd"}`) {
+		t.Fatalf("save: %d %s", c, b)
+	}
+	// "" keeps the stored secret
+	c, b := put(`{"secrets":{"api_key":""}}`)
+	if c != 200 || !strings.Contains(b, `"secrets":{"api_key":"abcd"}`) || !strings.Contains(b, `"state":"ready"`) || strings.Contains(b, "KEY-abcd") {
+		t.Fatalf("keep: %d %s", c, b)
+	}
+	cfg, err := e.s.Integrations.Draft(context.Background(), "dnse", service.SaveInput{})
+	if err != nil || cfg["api_key"] != "KEY-abcd" {
+		t.Fatalf("draft after keep: %v %v", cfg, err)
+	}
+	// null deletes it
+	c, b = put(`{"secrets":{"api_key":null}}`)
+	if c != 200 || strings.Contains(b, "api_key") && strings.Contains(b, `"secrets":{"api_key"`) || !strings.Contains(b, `"state":"needs_key"`) {
+		t.Fatalf("delete: %d %s", c, b)
+	}
+	var out struct {
+		Secrets map[string]string `json:"secrets"`
+	}
+	if err := json.Unmarshal([]byte(b), &out); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := out.Secrets["api_key"]; ok {
+		t.Fatalf("secret still present: %s", b)
+	}
+	cfg, err = e.s.Integrations.Draft(context.Background(), "dnse", service.SaveInput{})
+	if err != nil || cfg["api_key"] != nil && cfg["api_key"] != "" {
+		t.Fatalf("draft after delete: %v %v", cfg, err)
+	}
+}
+
+func TestIntegrationsWritesAdminOnly(t *testing.T) {
+	e := newEnv(t)
+	registerTestSchemas(t, e)
+	e.s.Pipelines = &fakePipelines{test: func(*alphamv1.TestProviderRequest) *alphamv1.TestProviderResponse {
+		t.Error("TestProvider must not be called for non-admin")
+		return &alphamv1.TestProviderResponse{Ok: true}
+	}}
+	admin := e.login(t, "a1", "boss@x.com")
+	joe := e.login(t, "s1", "joe@x.com")
+	if w := e.call("PUT", "/api/v1/admin/integrations/dnse", admin, `{"secrets":{"api_key":"KEY-abcd"}}`); w.Code != 200 {
+		t.Fatalf("seed: %d %s", w.Code, w.Body)
+	}
+	for _, tc := range []struct{ method, path, body string }{
+		{"PUT", "/api/v1/admin/integrations/dnse", `{"secrets":{"api_key":"HACK-0000"},"config":{"account":"evil"}}`},
+		{"PATCH", "/api/v1/admin/integrations/dnse", `{"enabled":false}`},
+		{"POST", "/api/v1/admin/integrations/dnse/test", `{}`},
+	} {
+		if w := e.call(tc.method, tc.path, joe, tc.body); w.Code != 403 || !isProblem(w) {
+			t.Fatalf("%s %s: %d %s", tc.method, tc.path, w.Code, w.Body)
+		}
+	}
+	v, err := e.s.Integrations.Get(context.Background(), "dnse")
+	if err != nil || v.SecretLast4["api_key"] != "abcd" || !v.Row.Enabled {
+		t.Fatalf("state changed: %+v %v", v, err)
+	}
+	cfg, err := e.s.Integrations.Draft(context.Background(), "dnse", service.SaveInput{})
+	if err != nil || cfg["api_key"] != "KEY-abcd" || cfg["account"] == "evil" {
+		t.Fatalf("stored changed: %v %v", cfg, err)
+	}
+}
