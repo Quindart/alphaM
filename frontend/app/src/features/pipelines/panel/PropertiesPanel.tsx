@@ -25,7 +25,7 @@ export function PropertiesPanel({ catalog, onOpenProvider, preview }: Props) {
   return (
     <aside className="flex flex-col gap-3 p-3 text-text">
       <h3 className="text-sm font-medium">{def.label}</h3>
-      <SchemaForm schema={def.config_schema} value={node.config} onChange={(cfg) => updateConfig(node.id, cfg)} />
+      <SchemaForm key={node.id} schema={def.config_schema} value={node.config} onChange={(cfg) => updateConfig(node.id, cfg)} />
       {def.provider && onOpenProvider && (
         <button type="button" className="self-start text-sm underline" onClick={() => onOpenProvider(def.provider as string)}>Cấu hình nguồn</button>
       )}

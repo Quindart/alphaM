@@ -55,25 +55,43 @@ function Control({ prop, label, current, disabled, onSet }: { prop: JsonSchemaPr
 }
 
 function ObjectList({ itemSchema, items, disabled, onSet, label }: { itemSchema: JsonSchemaProp; items: Record<string, unknown>[]; disabled?: boolean; onSet: (v: unknown) => void; label: string }) {
+  const [ids, setIds] = useState<number[]>(() => items.map((_, i) => i));
+  const [nextId, setNextId] = useState(items.length);
+  if (ids.length !== items.length) {
+    // External length change (undo/redo): pad or truncate; add/remove below keep ids aligned explicitly.
+    const padded = ids.slice(0, items.length);
+    let n = nextId;
+    while (padded.length < items.length) padded.push(n++);
+    setIds(padded);
+    setNextId(n);
+  }
   const sub: JsonSchema = { type: "object", properties: (itemSchema as { properties?: Record<string, JsonSchemaProp> }).properties ?? {} };
   return (
     <div className="flex flex-col gap-2" role="group" aria-label={label}>
       {items.map((item, i) => (
-        <div key={i} className="flex flex-col gap-2 rounded-sm border border-border p-2">
+        <div key={ids[i] ?? `i${i}`} className="flex flex-col gap-2 rounded-sm border border-border p-2">
           <SchemaForm schema={sub} value={item} disabled={disabled}
             onChange={(next) => onSet(items.map((x, j) => (j === i ? next : x)))} />
           <button type="button" className="self-end text-xs text-text-muted" disabled={disabled}
-            onClick={() => onSet(items.filter((_, j) => j !== i))}>Xóa mục</button>
+            onClick={() => { setIds(ids.filter((_, j) => j !== i)); onSet(items.filter((_, j) => j !== i)); }}>Xóa mục</button>
         </div>
       ))}
-      <button type="button" className="text-sm underline" disabled={disabled} onClick={() => onSet([...items, {}])}>Thêm mục</button>
+      <button type="button" className="text-sm underline" disabled={disabled} onClick={() => { setIds([...ids, nextId]); setNextId(nextId + 1); onSet([...items, {}]); }}>Thêm mục</button>
     </div>
   );
 }
 
 /** Keeps the raw text locally so typing a newline is not swallowed by the trim/filter round-trip. */
 function LinesInput({ label, current, disabled, onSet }: { label: string; current: unknown; disabled?: boolean; onSet: (v: unknown) => void }) {
-  const [text, setText] = useState(Array.isArray(current) ? (current as string[]).join("\n") : "");
+  const lines = Array.isArray(current) ? (current as string[]) : [];
+  const [text, setText] = useState(lines.join("\n"));
+  // Re-derive the text only when the value changed from outside (undo/redo); compare parsed lines so a trailing newline typed locally survives.
+  const [prev, setPrev] = useState(current);
+  if (prev !== current) {
+    setPrev(current);
+    const parsed = text.split("\n").map((s) => s.trim()).filter(Boolean);
+    if (parsed.length !== lines.length || parsed.some((l, i) => l !== lines[i])) setText(lines.join("\n"));
+  }
   return (
     <textarea aria-label={label} className={`${field} h-20 py-1`} disabled={disabled} value={text}
       onChange={(e) => {
