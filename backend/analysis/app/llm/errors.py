@@ -1,4 +1,9 @@
-"""Map Anthropic SDK exceptions to key-pool failures (spec §4.4). Branch on status/type/code, never on messages."""
+"""Map Anthropic SDK exceptions to key-pool failures (spec §4.4). Branch on status/type/code, not on messages.
+
+One exception: an organization with no prepaid credit gets a 400 invalid_request_error that carries no error_code,
+so it can only be told apart from a bad request by its message. It is matched narrowly and turned into quota_exhausted
+so the pool moves on to the next key and the admin page shows "Hết hạn mức" instead of a generic failure.
+"""
 
 from __future__ import annotations
 
@@ -25,6 +30,11 @@ def _retry_after(exc: anthropic.APIStatusError) -> float:
         return 60.0
 
 
+def _out_of_credit(inner: dict) -> bool:
+    msg = inner.get("message")
+    return isinstance(msg, str) and "credit balance is too low" in msg.lower()
+
+
 def classify(exc: BaseException) -> Failure:
     if not isinstance(exc, anthropic.APIStatusError):
         return Failure("transient", error=type(exc).__name__)
@@ -44,4 +54,7 @@ def classify(exc: BaseException) -> Failure:
         if code == "enforced_spend_limit_reached":
             return Failure("quota_exhausted", error=code)
         return Failure("cooldown", cooldown_s=_retry_after(exc), error="rate_limit_error")
-    return Failure("transient", error=etype or str(status))
+    if status == 400 and _out_of_credit(inner):
+        return Failure("quota_exhausted", error="credit_balance_too_low")
+    label = etype or str(status)
+    return Failure("transient", error=f"{label}:{code}" if code else label)

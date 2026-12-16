@@ -38,3 +38,16 @@ def test_server_and_network_errors_are_transient():
     assert classify(err(anthropic.InternalServerError, 529, "overloaded_error")).status == "transient"
     assert classify(anthropic.APIConnectionError(request=REQ)).status == "transient"
     assert classify(ValueError("x")).status == "transient"
+
+
+def test_out_of_credit_400_is_quota():
+    e = anthropic.BadRequestError("x", response=httpx.Response(400, request=REQ), body={"type": "error", "error": {
+        "type": "invalid_request_error",
+        "message": "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."}})
+    f = classify(e)
+    assert (f.status, f.error) == ("quota_exhausted", "credit_balance_too_low")
+
+
+def test_other_400s_stay_transient_with_their_code():
+    f = classify(err(anthropic.BadRequestError, 400, "invalid_request_error", code="some_new_code"))
+    assert (f.status, f.error) == ("transient", "invalid_request_error:some_new_code")
