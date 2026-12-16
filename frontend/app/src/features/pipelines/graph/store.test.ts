@@ -40,3 +40,29 @@ it("removing a node drops its wires and marks dirty", () => {
   expect(usePipelineStore.getState().edges).toEqual([]);
   expect(usePipelineStore.getState().dirty).toBe(true);
 });
+
+it("removeSelection is one undo entry and skips no-ops", () => {
+  const s = usePipelineStore.getState();
+  s.load([{ id: "s", type: "src", config: {}, position: { x: 0, y: 0 } }, { id: "o", type: "out", config: {}, position: { x: 1, y: 0 } }],
+    [{ id: "e", from: { node: "s", port: "quotes" }, to: { node: "o", port: "in" } }]);
+  usePipelineStore.getState().removeSelection(["s"], ["e"]);
+  expect(usePipelineStore.getState().past).toHaveLength(1);
+  expect(usePipelineStore.getState().nodes.map((n) => n.id)).toEqual(["o"]);
+  usePipelineStore.getState().removeSelection(["s"], ["e"]);
+  expect(usePipelineStore.getState().past).toHaveLength(1);
+  usePipelineStore.getState().undo();
+  expect(usePipelineStore.getState().edges).toHaveLength(1);
+});
+
+it("reconnect swaps the wire as one undo entry and refuses invalid targets", () => {
+  const s = usePipelineStore.getState();
+  s.load([{ id: "s", type: "src", config: {}, position: { x: 0, y: 0 } }, { id: "o", type: "out", config: {}, position: { x: 1, y: 0 } }, { id: "o2", type: "out", config: {}, position: { x: 2, y: 0 } }],
+    [{ id: "e", from: { node: "s", port: "quotes" }, to: { node: "o", port: "in" } }]);
+  const ok = usePipelineStore.getState().reconnect(catalog, "e", { node: "s", port: "quotes" }, { node: "o2", port: "in" });
+  expect(ok.ok).toBe(true);
+  expect(usePipelineStore.getState().edges[0].to.node).toBe("o2");
+  expect(usePipelineStore.getState().past).toHaveLength(1);
+  const bad = usePipelineStore.getState().reconnect(catalog, "e", { node: "o2", port: "in" }, { node: "o2", port: "in" });
+  expect(bad.ok).toBe(false);
+  expect(usePipelineStore.getState().past).toHaveLength(1);
+});

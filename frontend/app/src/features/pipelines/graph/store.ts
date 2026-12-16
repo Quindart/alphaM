@@ -14,6 +14,10 @@ type State = Snapshot & {
   updateConfig: (id: string, config: Record<string, unknown>) => void;
   removeNode: (id: string) => void;
   removeEdge: (id: string) => void;
+  /** Removes nodes (and their wires) and edges as ONE undo entry; a no-op pushes nothing. */
+  removeSelection: (nodeIds: string[], edgeIds: string[]) => void;
+  /** Re-plugs an edge: validates the new wire without the old one, then swaps them as ONE undo entry. */
+  reconnect: (catalog: Map<string, NodeTypeDef>, edgeId: string, from: PortRef, to: PortRef) => { ok: boolean; reason: string };
   connect: (catalog: Map<string, NodeTypeDef>, from: PortRef, to: PortRef, id: string) => { ok: boolean; reason: string };
   select: (id: string | null) => void;
   undo: () => void;
@@ -48,6 +52,24 @@ export const usePipelineStore = create<State>()((set, get) => ({
     selectedId: s.selectedId === id ? null : s.selectedId,
   })),
   removeEdge: (id) => mutate(set, get, (s) => ({ nodes: s.nodes, edges: s.edges.filter((e) => e.id !== id) })),
+  removeSelection: (nodeIds, edgeIds) => {
+    const s = get();
+    const ns = new Set(nodeIds), es = new Set(edgeIds);
+    const nodes = s.nodes.filter((n) => !ns.has(n.id));
+    const edges = s.edges.filter((e) => !es.has(e.id) && !ns.has(e.from.node) && !ns.has(e.to.node));
+    if (nodes.length === s.nodes.length && edges.length === s.edges.length) return;
+    mutate(set, get, (cur) => ({ nodes, edges, selectedId: cur.selectedId && ns.has(cur.selectedId) ? null : cur.selectedId }));
+  },
+  reconnect: (catalog, edgeId, from, to) => {
+    const s = get();
+    const old = s.edges.find((e) => e.id === edgeId);
+    if (!old) return { ok: false, reason: "dây không tồn tại" };
+    const rest = s.edges.filter((e) => e.id !== edgeId);
+    const verdict = canConnect(catalog, s.nodes, rest, from, to);
+    if (!verdict.ok) return verdict;
+    mutate(set, get, (cur) => ({ nodes: cur.nodes, edges: [...rest, { id: edgeId, from, to }] }));
+    return verdict;
+  },
   connect: (catalog, from, to, id) => {
     const s = get();
     const verdict = canConnect(catalog, s.nodes, s.edges, from, to);
