@@ -9,6 +9,9 @@ SELECT * FROM core.integration_providers ORDER BY category, id;
 -- name: GetProvider :one
 SELECT * FROM core.integration_providers WHERE id = @id;
 
+-- name: GetProviderForUpdate :one
+SELECT * FROM core.integration_providers WHERE id = @id FOR UPDATE;
+
 -- name: UpdateProviderConfig :one
 UPDATE core.integration_providers
 SET config = @config, enabled = @enabled, health = 'untested', last_error = '',

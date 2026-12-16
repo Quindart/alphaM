@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"fmt"
+	"sync"
 	"testing"
 
 	"github.com/alicebob/miniredis/v2"
@@ -133,5 +135,84 @@ func TestIntegrationsValidation(t *testing.T) {
 	}
 	if v, _ := s.SetEnabled(ctx, "vnstock", "", true); v.State != "error" {
 		t.Fatalf("health error state: %s", v.State)
+	}
+}
+
+func TestIntegrationsSecretAADBinding(t *testing.T) {
+	s, _ := newIntegrations(t)
+	ct, nonce, err := s.Box.Seal([]byte("topsecret"), secretAAD("dnse", "api_key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Box.Open(ct, nonce, secretAAD("dnse", "api_key")); err != nil {
+		t.Fatalf("same aad: %v", err)
+	}
+	for _, aad := range [][]byte{secretAAD("dnse", "other_field"), secretAAD("ssi", "api_key")} {
+		if _, err := s.Box.Open(ct, nonce, aad); !errors.Is(err, secrets.ErrDecrypt) {
+			t.Fatalf("aad %q: want ErrDecrypt, got %v", aad, err)
+		}
+	}
+}
+
+func TestIntegrationsWrongMasterKey(t *testing.T) {
+	s, _ := newIntegrations(t)
+	ctx := context.Background()
+	if _, err := s.Save(ctx, "ssi_fastconnect", "", SaveInput{Secrets: map[string]*string{
+		"consumer_id": str("CID-1234"), "private_key": str("PLAINPRIVKEY-abcd")}}); err != nil {
+		t.Fatal(err)
+	}
+	other, err := secrets.NewBox(base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{9}, 32)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Box = other
+	all, err := s.PlainAll(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range all {
+		if p.ID != "ssi_fastconnect" {
+			continue
+		}
+		for _, f := range []string{"consumer_id", "private_key"} {
+			if v, has := p.Config[f]; has {
+				t.Fatalf("plaintext returned for %s: %v", f, v)
+			}
+		}
+	}
+	row, err := s.Repo.Q.GetProvider(ctx, "ssi_fastconnect")
+	if err != nil || row.Health != "error" {
+		t.Fatalf("health: %v %q", err, row.Health)
+	}
+}
+
+func TestIntegrationsConcurrentSaveKeepsBoth(t *testing.T) {
+	s, _ := newIntegrations(t)
+	ctx := context.Background()
+	var wg sync.WaitGroup
+	errs := make(chan error, 2)
+	for _, in := range []SaveInput{
+		{Config: map[string]any{"source": "VCI"}},
+		{Config: map[string]any{"rate_limit_per_s": float64(7)}},
+	} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := s.Save(ctx, "vnstock", "", in); err != nil {
+				errs <- fmt.Errorf("save: %w", err)
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatal(err)
+	}
+	v, err := s.Get(ctx, "vnstock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Config["source"] != "VCI" || v.Config["rate_limit_per_s"] != float64(7) {
+		t.Fatalf("lost update: %v", v.Config)
 	}
 }

@@ -37,6 +37,13 @@ func TestIntegrationServiceRegisterAndConfigs(t *testing.T) {
 	if _, err := cl.GetProviderConfigs(context.Background(), &alphamv1.GetProviderConfigsRequest{}); status.Code(err) != codes.Unauthenticated {
 		t.Fatalf("no token: %v", err)
 	}
+	bad := metadata.AppendToOutgoingContext(context.Background(), "x-internal-token", "wrong-token")
+	if _, err := cl.GetProviderConfigs(bad, &alphamv1.GetProviderConfigsRequest{}); status.Code(err) != codes.Unauthenticated {
+		t.Fatalf("wrong token: %v", err)
+	}
+	if _, err := cl.RegisterProviders(context.Background(), &alphamv1.RegisterProvidersRequest{}); status.Code(err) != codes.Unauthenticated {
+		t.Fatalf("register no token: %v", err)
+	}
 	ctx := metadata.AppendToOutgoingContext(context.Background(), "x-internal-token", "tok-tok-tok-tok-tok-tok-tok-tok-1")
 	fields, _ := json.Marshal([]service.FieldSpec{{Key: "api_key", Label: "Key", Type: "secret", Required: true}})
 	if _, err := cl.RegisterProviders(ctx, &alphamv1.RegisterProvidersRequest{Providers: []*alphamv1.ProviderSchemaMsg{

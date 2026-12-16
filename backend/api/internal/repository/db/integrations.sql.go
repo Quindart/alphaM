@@ -49,6 +49,30 @@ func (q *Queries) GetProvider(ctx context.Context, id string) (IntegrationProvid
 	return i, err
 }
 
+const getProviderForUpdate = `-- name: GetProviderForUpdate :one
+SELECT id, label, category, schema, config, enabled, health, last_checked_at, last_latency_ms, last_error, updated_by, updated_at FROM core.integration_providers WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) GetProviderForUpdate(ctx context.Context, id string) (IntegrationProvider, error) {
+	row := q.db.QueryRow(ctx, getProviderForUpdate, id)
+	var i IntegrationProvider
+	err := row.Scan(
+		&i.ID,
+		&i.Label,
+		&i.Category,
+		&i.Schema,
+		&i.Config,
+		&i.Enabled,
+		&i.Health,
+		&i.LastCheckedAt,
+		&i.LastLatencyMs,
+		&i.LastError,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const listAllProviderSecrets = `-- name: ListAllProviderSecrets :many
 SELECT provider_id, field, ciphertext, nonce, last4, updated_at FROM core.integration_secrets ORDER BY provider_id, field
 `

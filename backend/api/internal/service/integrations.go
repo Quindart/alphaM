@@ -293,7 +293,20 @@ func (s *Integrations) Save(ctx context.Context, id, actorID string, in SaveInpu
 	if s.Box == nil {
 		return ProviderView{}, secrets.ErrNotConfigured
 	}
-	cur, err := s.Get(ctx, id)
+	tx, err := s.Repo.Pool.Begin(ctx)
+	if err != nil {
+		return ProviderView{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := s.Repo.Q.WithTx(tx)
+	row, err := q.GetProviderForUpdate(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ProviderView{}, ErrProviderNotFound
+	}
+	if err != nil {
+		return ProviderView{}, err
+	}
+	cur, err := s.view(row, nil)
 	if err != nil {
 		return ProviderView{}, err
 	}
@@ -301,7 +314,7 @@ func (s *Integrations) Save(ctx context.Context, id, actorID string, in SaveInpu
 	if err != nil {
 		return ProviderView{}, err
 	}
-	enabled := cur.Row.Enabled
+	enabled := row.Enabled
 	if in.Enabled != nil {
 		enabled = *in.Enabled
 	}
@@ -309,12 +322,6 @@ func (s *Integrations) Save(ctx context.Context, id, actorID string, in SaveInpu
 	if err != nil {
 		return ProviderView{}, err
 	}
-	tx, err := s.Repo.Pool.Begin(ctx)
-	if err != nil {
-		return ProviderView{}, err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	q := s.Repo.Q.WithTx(tx)
 	if _, err := q.UpdateProviderConfig(ctx, db.UpdateProviderConfigParams{ID: id, Config: cfgJSON, Enabled: enabled,
 		UpdatedBy: actorUUID(actorID)}); err != nil {
 		return ProviderView{}, err
